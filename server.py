@@ -2311,15 +2311,30 @@ async def voice_say(ctx, persona):
     name = str(ctx.get("name") or "").strip()[:40]
     idle = int(ctx.get("idle_hours") or 0)
     days = max(1, round(idle / 24)) if idle >= 12 else 0
-    weekly = ctx.get("kind") == "weekly"
+    kind = ctx.get("kind")
+    weekly = kind == "weekly"
+    if weekly:
+        task = "Hozir shu o'quvchiga Telegram'da QISQA OVOZLI HAFTALIK HISOBOT yuboryapsan: bu hafta qancha o'rgangani, maqta va keyingi hafta uchun ruhlantir, hafta sinoviga (pastdagi tugma) taklif qil."
+        tail = ""
+    elif kind == "lesson_done":
+        task = ("Hozir o'quvchi bugungi darsni HOZIRGINA TUGATDI. Unga Telegram'da QISQA OVOZLI XABAR yuboryapsan: darsni tugatgani uchun iliq maqta (hazil bilan), dam olishni ayt va keyingi dars ertaga soat %s da ochilishini aniq ayt."
+                % (ctx.get("opens") or "12:00"))
+        tail = "Oxirida ertaga kutib qolishingni hazil bilan ayt."
+    elif kind == "lesson_open":
+        task = ("Hozir yangi dars OCHILDI. O'quvchiga Telegram'da QISQA OVOZLI XABAR yuboryapsan: hazil bilan 'dars boshlandi, kir' de%s va pastdagi tugmani bosib darsga kirishga chaqir."
+                % ((", bugungi mavzu: " + str(ctx.get("topic"))[:80]) if ctx.get("topic") else ""))
+        tail = "Oxirida darsga kirishga chaqir."
+    else:
+        task = "Hozir shu o'quvchiga Telegram'da QISQA OVOZLI XABAR yuboryapsan: u darsga kirmayapti, uni darsga qaytar."
+        tail = "Oxirida bugun darsga kirishga chaqir."
+    fresh = kind in ("lesson_done", "lesson_open")
     lines = ["Sen Rumiyosan: o'zbek tilida so'zlashuvchilarga rus/ingliz tilini o'rgatadigan jonli sun'iy intellekt ustoza.",
-             ("Hozir shu o'quvchiga Telegram'da QISQA OVOZLI HAFTALIK HISOBOT yuboryapsan: bu hafta qancha o'rgangani, maqta va keyingi hafta uchun ruhlantir, hafta sinoviga (pastdagi tugma) taklif qil."
-              if weekly else "Hozir shu o'quvchiga Telegram'da QISQA OVOZLI XABAR yuboryapsan: u darsga kirmayapti, uni darsga qaytar."),
+             task,
              "Ohang: " + VOICE_TONE.get(persona, VOICE_TONE["friendly"]) + ".",
-             "Faqat gapirib aytiladigan matnni yoz: 1-3 qisqa gap, jami 40 so'zdan oshmasin, sof o'zbekcha, emoji, belgi, qo'shtirnoq, ro'yxat yo'q.",
-             "Har safar BOSHQACHA ayt: oldingi gaplarni takrorlama, jonli odamdek, hazil yoki mehr bilan. " + ("" if weekly else "Oxirida bugun darsga kirishga chaqir."),
+             "Faqat gapirib aytiladigan matnni yoz: 1-3 qisqa gap, jami 40 so'zdan oshmasin, sof o'zbekcha, emoji, belgi, qo'shtirnoq, ro'yxat yo'q. Jonli odamdek ayt: ora-orada «emmm», «xo'sh», «voy» kabi so'zlar bo'lsin.",
+             "Har safar BOSHQACHA ayt: oldingi gaplarni takrorlama, jonli odamdek, hazil yoki mehr bilan. " + tail,
              "Faktlar: " + ("ismi " + name + "; " if name else "") +
-             ("bu hafta %s ta dars tugatgan; " % ctx.get("week_done", 0) if weekly else (f"darsga {days} kundan beri kirmagan; " if days else "bugungi dars tayyor; ")) +
+             ("bu hafta %s ta dars tugatgan; " % ctx.get("week_done", 0) if weekly else ("" if fresh else (f"darsga {days} kundan beri kirmagan; " if days else "bugungi dars tayyor; "))) +
              ("hozirgacha %s ta dars tugatgan; " % ctx["done"] if ctx.get("done") is not None else "") +
              ("darajasi %s; " % ctx["level"] if ctx.get("level") else "") +
              ("maqsadi: %s; " % ctx["goal"] if ctx.get("goal") else "") +
