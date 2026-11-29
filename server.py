@@ -1899,7 +1899,7 @@ async def lesson_result(request):
         db.commit()
     new = dict(info)
     new.pop("h", None)
-    if info.get("v") == 1 and info.get("d"):
+    if vip_ok(info) and info.get("d"):
         new["h"] = 6          # test tugadi: Rumiyo bilan talaffuz suhbati (VIP)
     new["s"], new["n"], new["e"] = sc, n, int(time.time()) + 86400
     return web.json_response({"ok": True, "token": sign_token(new)})
@@ -1913,7 +1913,7 @@ async def lesson_talk(request):
         d = int(body.get("d"))
     except Exception:
         return web.json_response({"ok": False, "error": "bad"}, status=400)
-    if not info or info.get("v") != 1 or not 1 <= d <= 5000:
+    if not info or not vip_ok(info) or not 1 <= d <= 5000:
         return web.json_response({"ok": False, "error": "bad"}, status=403)
     new = dict(info)
     new["h"], new["d"], new["e"] = 7, d, int(time.time()) + 86400
@@ -1965,7 +1965,7 @@ async def lesson_gtest(request):
         gi = int(body.get("g"))
     except Exception:
         return web.json_response({"ok": False, "error": "bad"}, status=400)
-    if not info or info.get("v") != 1 or not 0 <= gi <= 200:
+    if not info or not vip_ok(info) or not 0 <= gi <= 200:
         return web.json_response({"ok": False, "error": "bad"}, status=403)
     new = dict(info)
     new["h"], new["gi"], new["e"] = 8, gi, int(time.time()) + 86400
@@ -1995,7 +1995,7 @@ async def placement_result(request):
     new["h"], new["l"], new["e"] = 4, level, int(time.time()) + 86400
     new.pop("tx", None)
     ent = (new.pop("fl", None) or {}).get(level)            # bot yuborgan: shu darajaning birinchi darsi [id, manzil]
-    if int(info.get("v") or 0) == 1 and isinstance(ent, list) and len(ent) == 2 and str(ent[1]).startswith("https://"):
+    if vip_ok(info) and isinstance(ent, list) and len(ent) == 2 and str(ent[1]).startswith("https://"):
         new["i"], new["x"], new["k"] = int(ent[0]), str(ent[1]), 1
         md = re.search(r"[?&]d=(\d+)", new["x"])
         new["d"] = int(md.group(1)) if md else 0
