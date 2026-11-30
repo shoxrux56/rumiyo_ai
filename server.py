@@ -1598,6 +1598,8 @@ async def ai_live(request):
         await j({"t": "nolive"}); await ws.close(); return ws
     ses = get_session(info)
     persona = set_persona(info, ses, request.query.get("p"), request.query.get("g"))
+    if persona == "angry" and info.get("rc") != "s":     # saytda «Qattiq ustoza» tanlangan: botdagi qattiq xarakter bilan bir xil
+        info = dict(info, rc="s")
     load_gender(info, ses, request.query.get("g"))
     if persona in PERSONAS and ses.get("sex") in ("m", "f"):
         asyncio.ensure_future(ensure_clips(persona, ses["sex"]))      # fonda: tayyor salomlashuv yozuvlari yo'q bo'lsa yaratadi

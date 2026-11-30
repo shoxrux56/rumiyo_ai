@@ -170,10 +170,8 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
     <div class="pick" id="pick" role="group" aria-label="Ustoz tanlash">
       <div class="gl">Ustoza xarakteri</div>
       <div class="prow">
-        <button type="button" class="pc" data-c="friendly" aria-pressed="false"><span class="e">😊</span><b>Do'stona</b><span>«Jonim» deb gaplashadi, hazil bilan o'rgatadi</span></button>
-        <button type="button" class="pc" data-c="angry" aria-pressed="false"><span class="e">😠</span><b>Jahldor</b><span>Jahli tez, lekin juda kulgili</span></button>
-        <button type="button" class="pc" data-c="fiery" aria-pressed="false"><span class="e">🔥</span><b>Ehtirosli</b><span>Pichirlab, juda ehtirosli, «Ahh...» deb kuladi</span></button>
-        <button type="button" class="pc" data-c="sweet" aria-pressed="false"><span class="e">🍯</span><b>Shirin so'z</b><span>Yumshoq, mehribon, maqtab o'rgatadi</span></button>
+        <button type="button" class="pc" data-c="friendly" aria-pressed="false"><span class="e">😊</span><b>Iliq</b><span>Mehribon, hazil bilan, maqtab o'rgatadi</span></button>
+        <button type="button" class="pc" data-c="angry" aria-pressed="false"><span class="e">😤</span><b>Qattiq</b><span>Talabchan, xatoni o'tkazib yubormaydi, lekin kulgili</span></button>
       </div>
     </div>
     <button type="button" id="b-chg" class="link chg" hidden>Ustozni o'zgartirish</button>
@@ -387,7 +385,7 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
   // ---- avatar: 2D SVG ustoz; hissiyatga qarab yuzi o'zgaradi, og'zi ovozga mos ochiladi ----
   // 3D VRM avatar (WebGL); qurilmada WebGL yoki model yuklanmasa, 2D SVG avatarga o'tadi
   var AV = { f1: { vrm: "vrm/ustoz-f1.vrm?v=3", s: "f" } };
-  var CH = { friendly: { n: "Do'stona", cls: "fr" }, angry: { n: "Jahldor", cls: "" }, fiery: { n: "Ehtirosli", cls: "fi" }, sweet: { n: "Shirin so'z", cls: "sw" } };
+  var CH = { friendly: { n: "Iliq", cls: "fr" }, angry: { n: "Qattiq", cls: "" } };
   var P = { a: "f1", c: "friendly" }, chosen = false, gender = "", lockLeft = 0, picking = false;
   try { var sp = JSON.parse(localStorage.getItem("rumiyo_pick") || "null"); if (sp && CH[sp.c]) { P = { a: "f1", c: sp.c }; chosen = true; } } catch (e) {}
   var persona = P.a + "." + P.c;     // serverga "avatar.xarakter" ko'rinishida ketadi
