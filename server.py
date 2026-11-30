@@ -416,12 +416,6 @@ async def tts(text, emo="normal", voice=None):
     return out
 
 
-async def tts_dual(uz, ru, emo="normal", lang="ru"):
-    """O'zbekcha qism o'zbek ovozida, ruscha (yoki inglizcha) qism o'z ovozida; ketma-ket ulanadi."""
-    parts = await asyncio.gather(*([tts_safe(uz, emo, UZ_VOICE)] if uz else []), *([tts_safe(ru, emo, EN_VOICE if lang == "en" else RU_VOICE)] if ru else []))
-    return b"".join(parts)
-
-
 async def tts_safe(text, emo="normal", voice=None):
     """Ovoz chiqmasa ham javob matni yo'qolmasin (Microsoft TTS vaqtincha ishlamasa)."""
     try:
@@ -2009,20 +2003,6 @@ async def placement_result(request):
     return web.json_response({"ok": True, "token": sign_token(new), "level": level})
 
 
-async def admin_clips_zip(request):
-    """Yaratilgan tayyor salom yozuvlari (clips/) bitta zip: GitHub'ga bir marta yuklab qo'yish uchun (Render qayta ishga tushsa o'chib ketmasin)."""
-    if not is_admin(request):
-        return denied()
-    buf = io.BytesIO()
-    n = 0
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        if os.path.isdir(CLIP_DIR):
-            for f in sorted(os.listdir(CLIP_DIR)):
-                if f.endswith((".wav", ".mp3", ".json")):
-                    z.write(os.path.join(CLIP_DIR, f), f); n += 1
-    return web.Response(body=buf.getvalue(), content_type="application/zip", headers={"X-Count": str(n)})
-
-
 async def admin_placements(request):
     if not is_admin(request):
         return denied()
@@ -2242,14 +2222,6 @@ def denied():
     return web.json_response({"error": "ruxsat yo'q"}, status=403)
 
 
-async def admin_add(request):
-    if not is_admin(request):
-        return denied()
-    d = await jbody(request)
-    new = G.add(d.get("q"), d.get("a"), d.get("tone", 1))
-    return web.json_response({"ok": True, "new": new, "count": G.count()})
-
-
 async def admin_sync(request):
     if not is_admin(request):
         return denied()
@@ -2265,12 +2237,6 @@ async def admin_count(request):
     if not is_admin(request):
         return denied()
     return web.json_response({"count": G.count()})
-
-
-async def admin_export(request):
-    if not is_admin(request):
-        return denied()
-    return web.json_response({"pairs": G.export()})
 
 
 async def admin_keys(request):
@@ -2539,14 +2505,6 @@ async def admin_voice(request):
         return web.json_response({"ok": False, "error": "tts"}, status=502)
 
 
-async def admin_stats(request):
-    if not is_admin(request):
-        return denied()
-    n, secs = db.execute("SELECT COUNT(*), COALESCE(SUM(secs),0) FROM use WHERE day=?", (today(),)).fetchone()
-    return web.json_response({"pairs": G.count(), "today_users": n, "today_secs": secs, "sessions": len(SES), "live": dict(LIVE_ACTIVE),
-                              "keys": {k: len(keys(k)) for k in ("groq", "openrouter", "gemini")}})
-
-
 async def admin_selftest(request):
     """Bot «Tekshirish» tugmasi: har bir xizmatga kichik so'rov yuborib, javob kodini qaytaradi (kalitlar yozilmaydi)."""
     if not is_admin(request):
@@ -2611,7 +2569,6 @@ def add_routes(app, prefix=""):
     app.router.add_get(p + "/admin/results", admin_results)
     app.router.add_post(p + "/placement/result", placement_result)
     app.router.add_get(p + "/admin/placements", admin_placements)
-    app.router.add_get(p + "/admin/clips.zip", admin_clips_zip)
     app.router.add_get(p + "/ai/live", ai_live)
     app.router.add_post(p + "/ai/turn", ai_turn)
     app.router.add_post(p + "/ai/end", ai_end)
@@ -2625,19 +2582,13 @@ def add_routes(app, prefix=""):
         return resp
     app.middlewares.append(_cache_mw)
     app.router.add_post(p + "/ai/tts", ai_tts)
-    app.router.add_post(p + "/admin/add", admin_add)
     app.router.add_post(p + "/admin/sync", admin_sync)
     app.router.add_get(p + "/admin/count", admin_count)
-    app.router.add_get(p + "/admin/export", admin_export)
     app.router.add_post(p + "/admin/keys", admin_keys)
     app.router.add_post(p + "/admin/voice", admin_voice)
     app.router.add_post(p + "/admin/reset_user", admin_reset_user)
-    app.router.add_get(p + "/admin/stats", admin_stats)
     app.router.add_get(p + "/admin/selftest", admin_selftest)
     app.router.add_get(p + "/", page)
-    media = os.path.join(HERE, "media")
-    if os.path.isdir(media):
-        app.router.add_static(p + "/media", media)       # avatar videolari: idle, speak, angry, angry_start, cry, laugh
     vrmdir = os.path.join(HERE, "vrm")
     if os.path.isdir(vrmdir):
         app.router.add_static(p + "/vrm", vrmdir)         # 3D avatar: rumiyo-vrm.js va rumiyo.vrm
