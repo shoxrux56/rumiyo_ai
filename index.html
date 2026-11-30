@@ -130,6 +130,26 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 #streak b{font-size:16px}
 #streak.warn{background:linear-gradient(135deg,#8a8f98,#5b6270);box-shadow:0 4px 14px rgba(0,0,0,.25);animation:skw 1.6s ease-in-out infinite}
 @keyframes skw{50%{transform:scale(1.06)}}
+#skpop{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(20,10,5,.45);backdrop-filter:blur(3px);animation:skf .3s ease}
+#skpop.out{opacity:0;transition:opacity .6s ease .15s}
+#skpop .sk-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 30px 22px;border-radius:28px;background:linear-gradient(160deg,#fff7ec,#ffe1c2);box-shadow:0 18px 50px rgba(255,90,20,.45);text-align:center;max-width:80vw;transition:transform .6s cubic-bezier(.5,-.2,.4,1);animation:skc .55s cubic-bezier(.2,1.6,.4,1)}
+#skpop .sk-card.w{background:linear-gradient(160deg,#f4f4f6,#dcdde3);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#skpop .sk-fl{position:relative;font-size:84px;line-height:1;filter:drop-shadow(0 6px 14px rgba(255,80,0,.55));animation:skfl 1s ease-in-out infinite alternate}
+#skpop .sk-card.w .sk-fl{filter:grayscale(.7) drop-shadow(0 6px 10px rgba(0,0,0,.3));animation:skwob .5s ease-in-out infinite alternate}
+#skpop .sk-sp i{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;background:#ffb347;opacity:0;transform:rotate(var(--a)) translateY(0);animation:sksp .9s ease-out var(--t) forwards}
+#skpop .sk-n{font:800 56px/1 system-ui,sans-serif;color:#ff5a1f;margin-top:4px}
+#skpop .sk-card.w .sk-n{color:#5b6270}
+#skpop .sk-n.up{animation:skup .5s cubic-bezier(.2,1.8,.4,1)}
+#skpop .sk-t{font:700 18px/1.3 system-ui,sans-serif;color:#3a2414}
+#skpop .sk-s{font:500 13px/1.4 system-ui,sans-serif;color:#7a5a44}
+#streak.land{animation:skland .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes skf{from{opacity:0}}
+@keyframes skc{from{transform:scale(.3);opacity:0}}
+@keyframes skfl{to{transform:scale(1.12) rotate(-4deg)}}
+@keyframes skwob{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+@keyframes sksp{10%{opacity:1}to{opacity:0;transform:rotate(var(--a)) translateY(calc(-1 * var(--d)))}}
+@keyframes skup{from{transform:scale(1.9)}}
+@keyframes skland{50%{transform:scale(1.35)}}
 </style>
 </head>
 <body>
@@ -453,7 +473,28 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
       el.className = today ? "on" : "warn";
       el.innerHTML = '<b>🔥 ' + n + '</b><span>' + (today ? "kun ketma-ket!" : "kun · bugun dars qiling, olov o'chmasin!") + '</span>';
       el.style.display = "flex";
+      streakPop(n, today, el);
     } catch (e) {}
+  }
+  // Duolingo kabi katta olov: kuniga bir marta ekran o'rtasida chiqadi, keyin burchakdagi belgiga uchib kiradi
+  function streakPop(n, today, badge) {
+    var key = "rumiyo_sk_" + new Date().toDateString() + (today ? "_t" : "_w");
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch (e) {}
+    var ov = document.createElement("div"); ov.id = "skpop";
+    var sp = ""; for (var i = 0; i < 14; i++) sp += '<i style="--a:' + (i * 360 / 14) + 'deg;--d:' + (60 + Math.random() * 70).toFixed(0) + 'px;--t:' + (0.2 + Math.random() * 0.3).toFixed(2) + 's"></i>';
+    ov.innerHTML = '<div class="sk-card' + (today ? "" : " w") + '"><div class="sk-fl">🔥<div class="sk-sp">' + sp + '</div></div>' +
+      '<div class="sk-n" id="skn">' + (today ? Math.max(0, n - 1) : n) + '</div>' +
+      '<div class="sk-t">' + (today ? "kun ketma-ket! Molodets! 🎉" : "kunlik olovingiz bor!") + '</div>' +
+      '<div class="sk-s">' + (today ? "Ertaga ham kiring, olov o'chmasin" : "Bugun dars qiling, aks holda olov o'chadi 😱") + '</div></div>';
+    document.body.appendChild(ov);
+    if (today) setTimeout(function () { var e = document.getElementById("skn"); if (e) { e.textContent = n; e.classList.add("up"); } }, 900);
+    function bye() {
+      if (!ov.parentNode) return;
+      try { var r = badge.getBoundingClientRect(), c = ov.querySelector(".sk-card").getBoundingClientRect();
+        ov.querySelector(".sk-card").style.transform = "translate(" + (r.left + r.width / 2 - c.left - c.width / 2) + "px," + (r.top + r.height / 2 - c.top - c.height / 2) + "px) scale(.12)"; } catch (e) {}
+      ov.classList.add("out"); setTimeout(function () { ov.remove(); badge.classList.add("land"); }, 650);
+    }
+    ov.onclick = bye; setTimeout(bye, 3400);
   }
   fetch("ai/me?t=" + encodeURIComponent(token)).then(function (r) { return r.json(); }).then(function (j) {
     if (!j || !j.ok) return;
