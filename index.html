@@ -18,6 +18,8 @@
   } catch (e) {}
 })();
 </script>
+<link rel="preload" href="vrm/rumiyo-vrm.js?v=8" as="script">
+<link rel="preload" href="vrm/ustoz-f1.vrm?v=3" as="fetch" crossorigin>
 <style>
 :root{--bg:#fff7ee;--bg2:#ffe9d2;--surf:#ffffff;--line:#f0d9c0;--tx:#2a1a10;--mut:#8a6a52;--acc:#e8590c;--acc2:#ffb703;--me:#fde3c8;--ok:#2b8a3e}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1410;--bg2:#271b14;--surf:#2a1e17;--line:#4a3527;--tx:#f8ebdd;--mut:#b99a80;--acc:#ff8a3d;--acc2:#ffc233;--me:#4a3220;--ok:#69db7c}}
@@ -183,8 +185,7 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 </section>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script>/* 3D ustoz (4 MB, WebGL) telefonlarni qotirardi: o'chirilgan. Sinash uchun manzil oxiriga &3d=1 qo'shing */
-if (/[?&]3d=1/.test(location.search)) document.write('<script src="vrm/rumiyo-vrm.js?v=8"><\/script>');</script>
+<script src="vrm/rumiyo-vrm.js?v=8"></script>
 <script>
 /* Rumiyo avatari: jahldor ustoz (2D, SVG). Ko'z pirpiraydi, ko'zlar sichqoncha/barmoqni kuzatadi,
    og'iz ovoz balandligiga qarab ochiladi, jahl/kulgi/yig'i/xursandlik holatlari silliq o'tadi. */
@@ -581,7 +582,7 @@ var RumiyoAvatar = (function () {
   var persona = P.a + "." + P.c;     // serverga "avatar.xarakter" ko'rinishida ketadi
   function soft() { return P.c !== "angry"; }
   function tname() { return CH[P.c].n + (AV[P.a].s === "f" ? " ustoza" : " ustoz"); }
-  var LITE = !/[?&]3d=1/.test(location.search);   // odatda yengil rejim: 3D o'rniga ustoz rasmi
+  var LITE = false;
   try { localStorage.removeItem("rumiyo_lite"); } catch (e) {}      // eski "yengil rejim" belgisi o'chiriladi: har safar 3D qayta urinib ko'riladi
   function makeAv(host) {
     var cur = null, curUrl = "", mt = 0, st = { emo: "idle", talking: false, ana: null };
