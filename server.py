@@ -2195,7 +2195,12 @@ async def ai_me(request):
         return web.json_response({"ok": False}, status=401)
     uid = int(info["u"])
     a, c, left = resolve_pick(uid)
-    return web.json_response({"ok": True, "avatar": a or "", "char": c or "", "g": get_gender(uid) or "", "lock_left": left})
+    try:
+        sk, sk_today = lesson_streak(uid)
+    except Exception:
+        sk, sk_today = 0, False
+    return web.json_response({"ok": True, "avatar": a or "", "char": c or "", "g": get_gender(uid) or "", "lock_left": left,
+                              "streak": sk, "streak_today": bool(sk_today)})
 
 
 async def ai_end(request):
@@ -2363,6 +2368,21 @@ async def week_facts(info):
 
 
 
+
+def lesson_streak(uid):
+    """Duolingo kabi: necha kun ketma-ket dars TUGATGAN (lres). Bugun hali qilmagan bo'lsa, kechagacha sanaladi (olov hali yonib turibdi)."""
+    days = {datetime.fromtimestamp(r[0], TZ).date() for r in db.execute("SELECT ts FROM lres WHERE u=?", (uid,))}
+    d = datetime.now(TZ).date()
+    done_today = d in days
+    if not done_today:
+        d = d - timedelta(days=1)
+    st = 0
+    while d in days:
+        st += 1
+        d = d - timedelta(days=1)
+    return st, done_today
+
+
 def hist_facts(uid):
     """O'quvchi tarixi (haqiqiy ma'lumot): oxirgi kirish, ketma-ket kunlar, bugungi darslar. Rumiyo shuni tabiiy eslatadi."""
     try:
@@ -2390,7 +2410,14 @@ def hist_facts(uid):
         while c.strftime("%Y-%m-%d") in days:
             st += 1
             c = c - timedelta(days=1)
-        if st >= 2:
+        ls, ltd = lesson_streak(uid)
+        if ls >= 1 and ltd:
+            out.append(f"- 🔥 LESSON STREAK: {ls} day(s) in a row finished lessons, including today. Praise it like Duolingo, in your character: "
+                       f"«{ls} kun ketma-ket dars qildingiz, molodets! Olovingiz yonyapti 🔥», and say tomorrow it will be {ls + 1}.")
+        elif ls >= 1:
+            out.append(f"- 🔥 LESSON STREAK: {ls} day(s) in a row, but TODAY's lesson is NOT done yet. Warn playfully: if they don't finish a lesson today, "
+                       f"their {ls}-day fire goes out («bugun dars qilmasangiz, {ls} kunlik olovingiz o'chib qoladi!»), and push them to do it.")
+        elif st >= 2:
             out.append(f"- Streak: {st} days in a row (praise it).")
         todays = [r for r in lrows if r[3] >= t0]
         if todays:
