@@ -1,3 +1,4 @@
 aiohttp>=3.9
 python-dotenv>=1.0
 edge-tts>=6.1
+lameenc>=1.7

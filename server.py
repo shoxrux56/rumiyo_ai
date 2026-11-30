@@ -2326,6 +2326,14 @@ async def voice_say(ctx, persona):
         task = ("Hozir o'quvchi bugungi darsni HOZIRGINA TUGATDI. Unga Telegram'da QISQA OVOZLI XABAR yuboryapsan: darsni tugatgani uchun iliq maqta (hazil bilan), dam olishni ayt va keyingi dars ertaga soat %s da ochilishini aniq ayt."
                 % (ctx.get("opens") or "12:00"))
         tail = "Oxirida ertaga kutib qolishingni hazil bilan ayt."
+    elif kind == "daily_open":
+        task = ("Hozir ertalab, yangi dars OCHILDI. Bu xabar HAMMA o'quvchilarga birdaniga boradi (ismini bilmaysan, ism aytma). "
+                "Juda shirin, quvnoq va kulgili qilib 'darsimiz boshlandi, biz sizni kutamiz' de: kichik hazil yoki o'yinqaroq gap qo'sh, va pastdagi tugmani bosib darsga kirishga chaqir.")
+        tail = "Oxirida «biz sizni kutamiz» degan ma'noda chaqir."
+    elif kind == "daily_missed":
+        task = ("Hozir ertalab. Bu xabar kechagi darsini TUGATMAGAN hamma o'quvchilarga boradi (ismini bilmaysan, ism aytma). "
+                "Xafa bo'lgandek qilib, lekin juda shirin va kulgili tarzda 'nega darsni tugatmadingiz?' deb so'ra, hazil qil va darsga kirishga chaqir.")
+        tail = "Oxirida «kiring, biz sizni kutyapmiz» degan ma'noda chaqir."
     elif kind == "lesson_open":
         task = ("Hozir yangi dars OCHILDI. O'quvchiga Telegram'da QISQA OVOZLI XABAR yuboryapsan: hazil bilan 'dars boshlandi, kir' de%s va pastdagi tugmani bosib darsga kirishga chaqir."
                 % ((", bugungi mavzu: " + str(ctx.get("topic"))[:80]) if ctx.get("topic") else ""))
@@ -2333,7 +2341,7 @@ async def voice_say(ctx, persona):
     else:
         task = "Hozir shu o'quvchiga Telegram'da QISQA OVOZLI XABAR yuboryapsan: u darsga kirmayapti, uni darsga qaytar."
         tail = "Oxirida bugun darsga kirishga chaqir."
-    fresh = kind in ("lesson_done", "lesson_open")
+    fresh = kind in ("lesson_done", "lesson_open", "daily_open", "daily_missed")
     lines = ["Sen Rumiyosan: o'zbek tilida so'zlashuvchilarga rus/ingliz tilini o'rgatadigan jonli sun'iy intellekt ustoza.",
              task,
              "Ohang: " + VOICE_TONE.get(persona, VOICE_TONE["friendly"]) + ".",
@@ -2346,7 +2354,7 @@ async def voice_say(ctx, persona):
              ("maqsadi: %s; " % ctx["goal"] if ctx.get("goal") else "") +
              ("o'rganayotgan tili: %s; " % ctx["lang"] if ctx.get("lang") else "") +
              "Faktni to'qima, bilmaganingni aytma. Ismini aytganda bir martagina ayt."]
-    notes = get_notes_ctx(int(ctx["uid"])) if str(ctx.get("uid") or "").isdigit() else ""
+    notes = get_notes_ctx(int(ctx["uid"])) if int(ctx.get("uid") or 0) else "" if str(ctx.get("uid") or "").isdigit() else ""
     if notes:
         lines.append("U haqida eslab qolganlaring (kerak bo'lsa tabiiy ishlat, sanab o'tirma): " + notes[:600])
     msgs = [{"role": "system", "content": "\n".join(lines)}, {"role": "user", "content": "Ovozli xabar matnini yoz."}]
@@ -2464,6 +2472,36 @@ async def admin_reset_user(request):
     return web.json_response({"ok": True, "deleted": n})
 
 
+
+SWEET_VOICE = os.getenv("SWEET_VOICE", "Sulafat")      # Gemini TTS: iliq, shirin ayol ovozi
+SWEET_STYLE = os.getenv("SWEET_STYLE", "Read this in Uzbek in the voice of a young woman who is very sweet, warm and playful: smile while speaking, "
+                        "sound affectionate and cheerful, with a soft little laugh where it fits, natural pace, never robotic: ")
+
+
+async def tts_sweet(text):
+    """Gemini TTS bilan shirin ayol ovozi -> MP3. Kalit yoki kutubxona bo'lmasa None."""
+    try:
+        import lameenc
+    except Exception:
+        return None
+    async with aiohttp.ClientSession() as http:
+        for k in rotated("gemini")[:4]:
+            url = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s" % (CLIP_TTS, k)
+            body = {"contents": [{"parts": [{"text": SWEET_STYLE + text}]}],
+                    "generationConfig": {"responseModalities": ["AUDIO"],
+                                         "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": SWEET_VOICE}}}}}
+            try:
+                st, js = await post(http, url, json=body)
+                pcm = base64.b64decode(js["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]) if st == 200 else None
+            except Exception:
+                pcm = None
+            if pcm:
+                enc = lameenc.Encoder()
+                enc.set_bit_rate(64); enc.set_in_sample_rate(24000); enc.set_channels(1); enc.set_quality(2)
+                return bytes(enc.encode(pcm) + enc.flush())
+    return None
+
+
 async def admin_voice(request):
     """Bot Rumiyo ovozida qisqa ovozli xabar (MP3) so'raydi.
     {"text": "...", "persona": "friendly"} yoki {"ctx": {...}, "text": "zaxira matn"}: ctx bo'lsa Rumiyoning o'zi vaziyatga qarab gap o'ylab topadi."""
@@ -2483,7 +2521,14 @@ async def admin_voice(request):
     path = os.path.join(VOICE_DIR, hashlib.md5((persona + "|" + text).encode()).hexdigest() + ".mp3")
     try:
         if not os.path.exists(path):
-            data = await asyncio.wait_for(tts(text, VOICE_EMO[persona], UZ_VOICE), 40)
+            data = None
+            if persona == "sweet" and os.getenv("SWEET_TTS") != "0":
+                try:
+                    data = await asyncio.wait_for(tts_sweet(text), 45)
+                except Exception as e:
+                    print("shirin ovoz:", type(e).__name__)
+            if not data:
+                data = await asyncio.wait_for(tts(text, VOICE_EMO[persona], UZ_VOICE), 40)
             os.makedirs(VOICE_DIR, exist_ok=True)
             with open(path, "wb") as f:
                 f.write(data)
