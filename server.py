@@ -1633,8 +1633,7 @@ async def ai_live(request):
                    % (info.get("l") or "A1", info.get("k") or "", info.get("l") or "A1", info.get("k") or ""))
     if mode not in (5,):
         sysmsg += (("" if info.get("rc") == "s" else RAPPORT)) + HUMAN_SPEECH + char_lines(info) + hist_facts(uid)
-        _sc, _nn = int(info.get("s") or 0), int(info.get("n") or 0)
-        if mode == 6 and info.get("k") and _nn and _sc / _nn >= 0.6:   # darsdan keyingi suhbat: xayrlashishda keyingi dars haqida o'zi aytadi
+        if mode == 6 and info.get("k"):   # darsni oxirigacha tugatgan = o'tgan   # darsdan keyingi suhbat: xayrlashishda keyingi dars haqida o'zi aytadi
             k = int(info["k"])
             nxt = ("hozirning o'zida ochiq (VIP: kutmaydi)" if info.get("vp") else "ertaga soat %d:00 da ochiladi" % int(info.get("uh") or 6))
             sysmsg += ("\nNEXT LESSON FACT: the student has just finished lesson %d. When you say goodbye at the end, CONGRATULATE them warmly in Uzbek for finishing lesson %d "
