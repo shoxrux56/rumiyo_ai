@@ -1,0 +1,727 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
+import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from "@pixiv/three-vrm-animation";
+
+// Rumiyo 3D ustoz. Avvalgi (protsedural) harakatlar + VRMA harakat yozuvlari (turish, salom, poza, V-belgi, ta'zim).
+const eo = THREE.WebGLRenderer, to = THREE.Scene, xt = THREE.PerspectiveCamera, Ei = THREE.DirectionalLight, po = THREE.AmbientLight,
+  nt = THREE.Object3D, b = THREE.Vector3, Ht = THREE.Box3, at = THREE.MathUtils, vt = THREE.SRGBColorSpace,
+  Eo = GLTFLoader, Nd = VRMLoaderPlugin, nn = VRMUtils;
+const Zt = (i, e, t) => Math.max(e, Math.min(t, i));
+const vs = {idle:{angry:0,happy:0,sad:0,relaxed:.35,surprised:0,shake:0,bob:.1,flush:0,head:0},speak:{angry:.28,happy:0,sad:0,relaxed:0,surprised:0,shake:.1,bob:.3,flush:.12,head:0},angry:{angry:1,happy:0,sad:0,relaxed:0,surprised:0,shake:1,bob:.2,flush:1,head:.05},laugh:{angry:0,happy:1,sad:0,relaxed:0,surprised:0,shake:0,bob:1,flush:.2,head:-.05},cry:{angry:0,happy:0,sad:1,relaxed:0,surprised:0,shake:.15,bob:.2,flush:.1,head:.18},happy:{angry:0,happy:.85,sad:0,relaxed:.3,surprised:0,shake:0,bob:.6,flush:.1,head:-.04},warm:{angry:0,happy:.45,sad:0,relaxed:.4,surprised:0,shake:0,bob:.35,flush:0,head:-.02}};
+const gy = ["angry", "happy", "sad", "relaxed", "surprised"];
+const DEF_ANIMS = { idle: "vrm/anim/idle.vrma?v=1", idle2: "vrm/anim/idle2.vrma?v=1", greet: "vrm/anim/greet.vrma?v=1",
+  pose: "vrm/anim/pose.vrma?v=1", vsign: "vrm/anim/vsign.vrma?v=1", bow: "vrm/anim/bow.vrma?v=1" };
+const ANIM_SKIP = { greet: 2.3 };
+function setRot(o, x, y, z) { o.rotation.set(x, y, z); }
+function addRot(o, x, y, z) { o.rotation.x += x; o.rotation.y += y; o.rotation.z += z; }
+
+function _y(i, e = {}) {
+  let t = e.url || "vrm/rumiyo.vrm";
+  i.style.position = "relative";
+  let n = document.createElement("canvas");
+  (n.style.cssText =
+    "width:100%;height:100%;display:block;touch-action:manipulation"),
+    i.appendChild(n);
+  let s = document.createElement("div");
+  (s.style.cssText =
+    "position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 45%,rgba(255,40,30,.0) 30%,rgba(255,30,20,.55) 100%);mix-blend-mode:multiply"),
+    i.appendChild(s);
+  let r = document.createElement("div");
+  (r.textContent = "\u{1F4A2}"),
+    (r.style.cssText =
+      "position:absolute;right:12%;top:10%;font-size:34px;opacity:0;pointer-events:none;transform-origin:center"),
+    i.appendChild(r);
+  let o = [0, 1].map((O) => {
+      let ee = document.createElement("div");
+      return (
+        (ee.textContent = "\u{1F4A7}"),
+        (ee.style.cssText = `position:absolute;top:31%;${O ? "right" : "left"}:35%;font-size:18px;opacity:0;pointer-events:none`),
+        i.appendChild(ee),
+        ee
+      );
+    }),
+    a = new eo({
+      canvas: n,
+      alpha: !0,
+      antialias: !1,
+      powerPreference: "low-power",
+    }),
+    l = [1, 0.8, 0.62],
+    c = 0;
+  a.setPixelRatio(Math.min(window.devicePixelRatio || 1, l[0])),
+    (a.outputColorSpace = vt);
+  let u = new to(),
+    h = new xt(24, 1, 0.1, 20),
+    d = new Ei(16777215, 1.5);
+  d.position.set(0.6, 1.2, 1.4), u.add(d);
+  let f = new Ei(16769736, 0.6);
+  f.position.set(-1, 0.4, 1), u.add(f), u.add(new po(16777215, 0.55));
+  let _ = new nt();
+  u.add(_);
+  let v = null,
+    m = !1,
+    p = !1,
+    S = {},
+    T = {};
+  for (let O in vs.idle) (S[O] = vs.idle[O]), (T[O] = vs.idle[O]);
+  let g = {
+      emo: "idle",
+      talking: !1,
+      ana: null,
+      buf: null,
+      lvl: 0,
+      open: 0,
+      blink: 0,
+      nextBlink: 1.6,
+      look: { x: 0, y: 0 },
+      lookT: { x: 0, y: 0 },
+      intro: 0,
+      wave: 0,
+      hold: 0,
+      pokeEmo: null,
+      t0: performance.now(),
+      last: performance.now(),
+      raf: 0,
+      onFail: null,
+      view: "face",
+      g: 0,
+      tilt: 0,
+      nod: 0,
+    },
+    P = null,
+    w = 0,
+    R = 1.4,
+    I = 1,
+    E = {
+      face: null,
+      body: null,
+      bust: { p: new b(), l: new b() },
+      cp: new b(),
+      cl: new b(),
+    };
+  // ---------- VRMA (haqiqiy harakat yozuvlari) qatlami ----------
+  let AN = {
+    on: !1, mx: null, idle: [], cur: null, curName: "", busy: 0, idleT: 18,
+    clips: {}, vrma: {}, list: Object.assign({}, DEF_ANIMS, e.anims || {}), last: {},
+  };
+  const animLoader = new Eo();
+  animLoader.register((Q) => new VRMAnimationLoaderPlugin(Q));
+  function loadVrma(name) {
+    if (AN.vrma[name]) return AN.vrma[name];
+    const url = AN.list[name];
+    if (!url) return Promise.resolve(null);
+    AN.vrma[name] = new Promise((res) => {
+      animLoader.load(url, (g) => res((g.userData.vrmAnimations || [])[0] || null), void 0, () => res(null));
+    });
+    return AN.vrma[name];
+  }
+  function clipOf(name) {
+    if (!v || !AN.mx) return Promise.resolve(null);
+    if (AN.clips[name] && AN.clips[name].vrm === v) return Promise.resolve(AN.clips[name].act);
+    return loadVrma(name).then((va) => {
+      if (!va || !v || !AN.mx) return null;
+      try {
+        const clip = createVRMAnimationClip(va, v);
+        // ifoda (yuz) va qarash treklari olib tashlanadi: yuz, og'iz va ko'zni o'zimiz boshqaramiz
+        clip.tracks = clip.tracks.filter((t) => !/expression|lookAt/i.test(t.name) && !/\.position$/.test(t.name));   // joyidan siljimaydi, sakramaydi
+        const act = AN.mx.clipAction(clip);
+        AN.clips[name] = { vrm: v, act };
+        return act;
+      } catch (err) {
+        console.warn("VRMA:", name, err);
+        return null;
+      }
+    });
+  }
+  function playIdle(name) {
+    clipOf(name).then((act) => {
+      if (!act) return;
+      act.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play();
+      if (AN.cur && AN.cur !== act) AN.cur.crossFadeTo(act, 0.8, !1);
+      AN.cur = act; AN.curName = name; AN.on = !0;
+    });
+  }
+  function playOnce(name) {
+    if (!AN.on || AN.busy > 0) return !1;
+    const now = performance.now();
+    if (AN.last[name] && now - AN.last[name] < 8000) return !1;
+    AN.last[name] = now;
+    clipOf(name).then((act) => {
+      if (!act || !AN.cur) return;
+      const back = AN.cur, backName = AN.curName;
+      act.reset().setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = !0; act.setEffectiveWeight(1).play();
+      act.time = ANIM_SKIP[name] || 0;      // ba'zi yozuvlar cho'kkalab boshlanadi: o'sha qismini o'tkazib yuboramiz
+      back.crossFadeTo(act, 0.35, !1);
+      AN.busy = act.getClip().duration - (ANIM_SKIP[name] || 0);
+      setTimeout(() => {
+        if (!AN.mx) return;
+        back.reset().play(); act.crossFadeTo(back, 0.5, !1); AN.cur = back; AN.curName = backName;
+        setTimeout(() => { try { act.stop(); } catch {} }, 600);
+      }, Math.max(300, (act.getClip().duration - (ANIM_SKIP[name] || 0) - 0.45) * 1e3));
+    });
+    return !0;
+  }
+  function startAnims() {
+    AN.mx = new THREE.AnimationMixer(v.scene); AN.cur = null; AN.on = !1; AN.busy = 0; AN.clips = {};
+    playIdle("idle");
+    setTimeout(() => { ["greet", "idle2", "pose", "vsign", "bow"].forEach((n) => loadVrma(n)); }, 2500);   // qolganlari fonda
+  }
+  function y() {
+    let O = i.clientWidth,
+      ee = i.clientHeight;
+    return !O || !ee
+      ? !1
+      : (n.width !== Math.round(O * a.getPixelRatio()) &&
+          (a.setSize(O, ee, !1),
+          (h.aspect = O / ee),
+          h.updateProjectionMatrix()),
+        !0);
+  }
+  function C() {
+    let O = Math.tan(at.degToRad(12)),
+      ee = h.aspect || 0.5,
+      Q = Math.max(0.33 / (O * ee), 0.575 / O),
+      ae = 2 * Q * O,
+      he = R + 0.16,
+      Pe = he - 0.23 * ae;
+    E.bust.p.set(w, Pe, Q), E.bust.l.set(w, Pe, 0);
+  }
+  let k = !1,
+    B = null;
+  function W(O) {
+    if (k) {
+      B = O;
+      return;
+    }
+    (k = !0), (p = !1), i.classList.remove("vrm-ready");
+    let ee = () => {
+      if (((k = !1), B)) {
+        let Q = B;
+        (B = null), W(Q);
+      }
+    };
+    new Eo()
+      .register((Q) => new Nd(Q))
+      .load(
+        O,
+        (Q) => {
+          try {
+            if (v) {
+              u.remove(v.scene);
+              try {
+                nn.deepDispose(v.scene);
+              } catch {}
+              v = null;
+            }
+            (v = Q.userData.vrm),
+              nn.removeUnnecessaryVertices(Q.scene),
+              nn.combineSkeletons && nn.combineSkeletons(Q.scene),
+              nn.rotateVRM0(v),
+              u.add(v.scene),
+              v.scene.traverse((Ze) => {
+                (Array.isArray(Ze.material)
+                  ? Ze.material
+                  : Ze.material
+                    ? [Ze.material]
+                    : []
+                ).forEach((pt) => {
+                  pt.isMToonMaterial && pt.isOutline && (pt.visible = !1);
+                }),
+                  (Ze.frustumCulled = !1);
+              });
+            let ae = v.humanoid.getNormalizedBoneNode("head");
+            P = ae;
+            let he = new b();
+            ae.getWorldPosition(he),
+              (R = he.y),
+              (w = he.x),
+              v.scene.updateMatrixWorld(!0);
+            let Pe = new Ht().setFromObject(v.scene),
+              Qe = Math.max(0.5, Pe.max.y - Pe.min.y),
+              Ve = (Pe.min.y + Pe.max.y) / 2;
+            (E.face = {
+              p: new b(w, R + 0.01, 1.32),
+              l: new b(w, R - 0.065, 0),
+            }),
+              (E.body = {
+                p: new b(
+                  w,
+                  Ve + Qe * 0.04,
+                  (Qe * 0.5) / Math.tan(at.degToRad(12)),
+                ),
+                l: new b(w, Ve, 0),
+              }),
+              g.view === "bust" && C(),
+              E.cp.copy(E[g.view].p),
+              E.cl.copy(E[g.view].l),
+              h.position.copy(E.cp),
+              h.lookAt(E.cl),
+              v.lookAt && (v.lookAt.target = _),
+              (I = v.meta && v.meta.metaVersion === "0" ? -1 : 1),
+              (m = !1),
+              (p = !0),
+              (ve = performance.now() + 1500),
+              (se = 0),
+              (ie = 0),
+              i.classList.add("vrm-ready"),
+              startAnims();
+          } catch (ae) {
+            console.warn("VRM:", ae),
+              (v = null),
+              (m = !0),
+              g.onFail && g.onFail();
+          }
+          ee();
+        },
+        void 0,
+        () => {
+          (m = !0), g.onFail && g.onFail(), ee();
+        },
+      );
+  }
+  W(t);
+  function J(O) {
+    vs[O] || (O = "speak"), (g.emo = O);
+    (O === "laugh" || O === "happy") && Math.random() < 0.5 && playOnce("pose");
+    for (let ee in vs[O]) T[ee] = vs[O][ee];
+  }
+  function X() {
+    if (g.ana) {
+      g.buf || (g.buf = new Uint8Array(g.ana.fftSize)),
+        g.ana.getByteTimeDomainData(g.buf);
+      let O = 0;
+      for (let ee = 0; ee < g.buf.length; ee++) {
+        let Q = (g.buf[ee] - 128) / 128;
+        O += Q * Q;
+      }
+      return Zt(Math.sqrt(O / g.buf.length) * 4.2, 0, 1);
+    }
+    if (g.talking) {
+      let O = (performance.now() - g.t0) / 1e3;
+      return Zt(
+        0.45 +
+          0.4 * Math.sin(O * 13) * Math.sin(O * 5.3 + 1) +
+          0.15 * Math.sin(O * 31),
+        0.05,
+        1,
+      );
+    }
+    return 0;
+  }
+  function LF(t, dt) {
+    let s =
+      LF.s ||
+      (LF.s = {
+        p: 0,
+        a: 0,
+        gl: 0,
+        gt: 4,
+        gx: 0,
+        gy: 0,
+        sx: 0,
+        sy: 0,
+        nx: 0,
+        ex: 0,
+        ey: 0,
+        et: 6,
+        sr: 9,
+        sk: 0,
+      });
+    let sp = g.talking || g.ana ? 1 : 0;
+    s.gt -= dt;
+    if (s.gt <= 0) {
+      s.gt = 2.2 + Math.random() * 4;
+      s.gl = 0.9 + Math.random() * 0.9;
+      s.gx = (Math.random() - 0.5) * 1.5;
+      s.gy = (Math.random() - 0.3) * 0.9;
+    }
+    s.gl > 0 && (s.gl -= dt);
+    let gk = s.gl > 0 ? Math.sin(Math.min(1, s.gl / 1.3) * Math.PI) : 0;
+    s.nx -= dt;
+    if (s.nx <= 0) {
+      s.nx = 0.35 + Math.random() * 1.5;
+      s.sx = (Math.random() - 0.5) * 0.1;
+      s.sy = (Math.random() - 0.5) * 0.055;
+    }
+    let kk = 1 - Math.exp(-dt * 28);
+    s.ex += (s.sx - s.ex) * kk;
+    s.ey += (s.sy - s.ey) * kk;
+    let da = g.lvl - s.p;
+    s.p = g.lvl;
+    s.a += (Math.max(0, da * 10) - s.a) * (1 - Math.exp(-dt * 9));
+    s.et -= dt;
+    if (s.et <= 0) {
+      s.et = 2.4 + Math.random() * 4.2;
+      let r = Math.random();
+      if (!(g.tilt > 0 || g.nod > 0 || g.wave > 0)) {
+        r < 0.35
+          ? (g.tilt = 1.4)
+          : r < 0.7
+            ? (g.nod = 1)
+            : r < 0.82 && (s.shk = 1.1);
+      }
+    }
+    s.sr -= dt;
+    if (s.sr <= 0) {
+      s.sr = 5 + Math.random() * 6;
+      s.sk = 1;
+    }
+    s.sk > 0 && (s.sk = Math.max(0, s.sk - dt / 1.3));
+    let shr = s.sk > 0 ? Math.sin(Math.min(1, s.sk) * Math.PI) * 0.1 : 0;
+    s.shk > 0 && (s.shk = Math.max(0, s.shk - dt));
+    let shkv =
+      s.shk > 0
+        ? Math.sin(Math.min(1, s.shk / 1.1) * Math.PI) * Math.sin(t * 10) * 0.11
+        : 0;
+    s.gs = s.gs || { t: 2, d: 0, k: 0, r: 0, l: 0 };
+    let G = s.gs;
+    G.t -= dt;
+    if (G.t <= 0) {
+      G.k = 1 + Math.floor(Math.random() * 7);
+      G.d = 0.9 + Math.random() * 0.8;
+      G.p = G.d;
+      G.t = sp ? 0.7 + Math.random() * 1.5 : 3 + Math.random() * 4;
+      G.amp = sp ? 1 : 0.6;
+    }
+    let ge = 0;
+    G.d > 0 &&
+      ((G.d -= dt),
+      (ge = Math.sin(Math.min(1, Math.max(0, G.d / G.p)) * Math.PI) * G.amp));
+    let gr = 0,
+      gl = 0;
+    G.k === 1
+      ? (gr = ge)
+      : G.k === 2
+        ? (gl = ge)
+        : G.k === 3
+          ? ((gr = ge), (gl = ge * 0.85))
+          : G.k === 4
+            ? (gr = ge * 0.6)
+            : G.k === 5
+              ? ((gr = ge), (gl = ge * 0.35))
+              : G.k === 6
+                ? ((gl = ge), (gr = ge * 0.35))
+                : ((gr = ge * 1.2), (gl = ge * 1.2));
+    s.kr = (s.kr || 0) + (gr - (s.kr || 0)) * (1 - Math.exp(-dt * 10));
+    s.kl = (s.kl || 0) + (gl - (s.kl || 0)) * (1 - Math.exp(-dt * 10));
+    return {
+      gr: s.kr,
+      gl: s.kl,
+      hx:
+        Math.sin(t * 0.37) * 0.03 +
+        Math.sin(t * 0.91 + 2) * 0.015 +
+        gk * s.gy * 0.12 -
+        s.a * 0.06 * sp,
+      hy:
+        Math.sin(t * 0.29 + 1) * 0.07 * (1 - 0.5 * sp) +
+        Math.sin(t * 0.73) * 0.03 +
+        gk * s.gx * 0.35 +
+        Math.sin(t * 2.1) * 0.02 * sp +
+        shkv,
+      hz: Math.sin(t * 0.43 + 0.7) * 0.05 + s.a * Math.sin(t * 3) * 0.05 * sp,
+      ex: s.ex + gk * s.gx * 0.5,
+      ey: s.ey + gk * s.gy * 0.2,
+      cz: Math.sin(t * 0.5) * 0.015,
+      cy:
+        Math.sin(t * 0.33) * 0.07 * (1 - 0.3 * sp) +
+        (sp ? Math.sin(t * 1.1) * 0.03 : 0),
+      sh: Math.sin(t * 1.9) * 0.025 + shr,
+      wz: Math.sin(t * 0.21) * 0.05 + Math.sin(t * 0.57) * 0.02,
+    };
+  }
+  let K = (O) => v && v.humanoid.getNormalizedBoneNode(O),
+    z = 0,
+    se = 0,
+    ie = 0,
+    ve = performance.now();
+  function Be(O, ee) {
+    if (!z || O - ve < 2500) return;
+    let Q = O - z;
+    if (!(Q > 1e3) && (se++, Q > ee * 1.7 && ie++, se >= 30)) {
+      let ae = ie >= 12;
+      (se = 0),
+        (ie = 0),
+        ae &&
+          (c < l.length - 1
+            ? (c++,
+              a.setPixelRatio(Math.min(window.devicePixelRatio || 1, l[c])),
+              (ve = O))
+            : g.onFail && !m && ((m = !0), g.onFail("slow")));
+    }
+  }
+  function $e(O) {
+    if (((g.raf = requestAnimationFrame($e)), !v || document.hidden || !y())) {
+      (g.last = O), (z = 0);
+      return;
+    }
+    let Q =
+      g.talking ||
+      g.ana ||
+      g.wave > 0 ||
+      g.tilt > 0 ||
+      g.nod > 0 ||
+      g.hold > 0 ||
+      g.intro > 0
+        ? 33
+        : 50;
+    if (z && O - z < Q - 3) return;
+    Be(O, Q), (z = O);
+    let ae = Math.min(0.1, (O - g.last) / 1e3);
+    g.last = O;
+    let he = (O - g.t0) / 1e3,
+      Pe = 1 - Math.exp(-ae * 8),
+      LV = LF(he, ae);
+    for (let Ie in S) S[Ie] += (T[Ie] - S[Ie]) * Pe;
+    g.hold > 0 &&
+      ((g.hold -= ae), g.hold <= 0 && ((g.hold = 0), J(g.pokeEmo || "idle"))),
+      g.intro > 0 && (g.intro = Math.max(0, g.intro - ae)),
+      g.wave > 0 && (g.wave = Math.max(0, g.wave - ae)),
+      g.tilt > 0 && (g.tilt = Math.max(0, g.tilt - ae)),
+      g.nod > 0 && (g.nod = Math.max(0, g.nod - ae));
+    let Qe = g.intro > 0 ? Math.sin(Math.min(1, g.intro / 1) * Math.PI) : 0;
+    if ((g.view === "bust" && C(), E[g.view])) {
+      let Ie = 1 - Math.exp(-ae * 5);
+      E.cp.lerp(E[g.view].p, Ie),
+        E.cl.lerp(E[g.view].l, Ie),
+        h.position.copy(E.cp),
+        h.lookAt(E.cl);
+    }
+    if (AN.mx) {
+      for (const nm of ["neck", "head", "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm"]) { const bn = K(nm); bn && bn.quaternion.identity(); }
+      AN.mx.update(ae);
+      AN.busy > 0 && (AN.busy = Math.max(0, AN.busy - ae));
+      if (AN.on && !AN.busy && !g.talking && !g.ana) {
+        AN.idleT -= ae;
+        if (AN.idleT <= 0) { AN.idleT = 16 + Math.random() * 14; AN.list.idle2 && playIdle(AN.curName === "idle" ? "idle2" : "idle"); }
+      }
+    }
+    let Ve = X();
+    g.lvl += (Ve - g.lvl) * (1 - Math.exp(-ae * 22));
+    let Ze = g.lvl * 1.1;
+    S.bob > 0.8 &&
+      g.emo === "laugh" &&
+      (Ze = 0.45 + 0.4 * Math.abs(Math.sin(he * 16))),
+      (g.open += (Zt(Ze, 0, 1) - g.open) * (1 - Math.exp(-ae * 26)));
+    let U = v.expressionManager,
+      pt = 0.5 + 0.5 * Math.sin(he * 5.7),
+      ze = 0.5 + 0.5 * Math.sin(he * 3.1 + 1.3);
+    U.setValue("aa", Zt(g.open * (0.75 + 0.25 * pt), 0, 1)),
+      U.setValue("oh", Zt(g.open * 0.45 * ze, 0, 1)),
+      U.setValue("ih", Zt(g.open * 0.25 * (1 - pt), 0, 1)),
+      U.setValue("ee", 0),
+      U.setValue("ou", Zt(g.open * 0.15 * (1 - ze), 0, 1));
+    for (let Ie of gy)
+      U.setValue(Ie, Zt(S[Ie] + (Ie === "surprised" ? Qe * 0.9 : 0), 0, 1));
+    (g.nextBlink -= ae),
+      g.nextBlink <= 0 && g.blink === 0 && (g.blink = 1e-4),
+      g.blink > 0 &&
+        ((g.blink += ae / 0.15),
+        g.blink >= 2 &&
+          ((g.blink = 0),
+          (g.nextBlink =
+            Math.random() < 0.22 ? 0.28 : 1.6 + Math.random() * 3.8)));
+    let We = g.blink > 0 ? (g.blink < 1 ? g.blink : 2 - g.blink) : 0;
+    U.setValue("blink", S.happy > 0.7 ? 0.6 : We),
+      (g.look.x += (g.lookT.x - g.look.x) * (1 - Math.exp(-ae * 8))),
+      (g.look.y += (g.lookT.y - g.look.y) * (1 - Math.exp(-ae * 8))),
+      _.position.set(
+        w + g.look.x * 0.6 + Math.sin(he * 0.7) * 0.05 + LV.ex,
+        R - 0.1 - g.look.y * 0.35 + LV.ey,
+        1.2,
+      );
+    let be = S.shake,
+      Je = Math.sin(he * 46) * be * 0.035,
+      Se = Math.abs(Math.sin(he * 14)) * S.bob * (g.emo === "laugh" ? 1 : 0),
+      A = K("spine"),
+      x = K("chest"),
+      F = K("neck"),
+      Z = K("head");
+    !AN.on && A && (A.rotation.x = Math.sin(he * 1.6) * 0.012 + Se * 0.06),
+      !AN.on && x &&
+        ((x.rotation.x = Math.sin(he * 1.6 + 0.4) * 0.016 - g.lvl * 0.015),
+        (x.rotation.z = Je * 0.4 + LV.cz),
+        (x.rotation.y = LV.cy)),
+      F && (AN.on ? ((F.rotation.x += S.head * 0.5), (F.rotation.y += g.look.x * 0.25)) : F.rotation.set(S.head * 0.5, g.look.x * 0.25, 0));
+    let j = g.tilt > 0 ? Math.sin(Math.min(1, g.tilt / 1.4) * Math.PI) : 0,
+      Y =
+        g.nod > 0
+          ? Math.sin((1 - g.nod / 1) * Math.PI * 4) *
+            0.13 *
+            Math.min(1, g.nod * 3)
+          : 0;
+    Z &&
+      (AN.on ? addRot : setRot)(Z,
+        Y +
+          S.head * 0.5 +
+          g.look.y * 0.12 +
+          Math.sin(he * 1.1) * 0.015 +
+          g.lvl * 0.03 +
+          Se * 0.08,
+        g.look.x * 0.3 + Je + Math.sin(he * 0.8) * 0.03,
+        j * 0.22 +
+          Math.sin(he * 13) * 0.05 * (g.emo === "laugh" ? 1 : 0) +
+          Math.sin(he * 1.3) * 0.02 +
+          Je * 0.5,
+      ),
+      Z &&
+        ((Z.rotation.x += LV.hx),
+        (Z.rotation.y += LV.hy),
+        (Z.rotation.z += LV.hz));
+    let _e = K("leftUpperArm"),
+      le = K("rightUpperArm"),
+      me = K("leftLowerArm"),
+      De = K("rightLowerArm"),
+      te = g.talking || g.ana ? Zt(g.lvl * 1.6, 0, 1) : 0;
+    g.g += (te - g.g) * (1 - Math.exp(-ae * 5));
+    let de = g.g,
+      we = he * 2.3,
+      Ce = de * (0.5 + 0.5 * Math.sin(we)),
+      fe = de * (0.5 + 0.5 * Math.sin(we * 0.83 + 2.1));
+    if (AN.on) {
+      // haqiqiy harakat ustiga gapirganda yengil qo'l imo-ishorasi
+      _e && (_e.rotation.x += -fe * 0.18), le && (le.rotation.x += -Ce * 0.22), De && (De.rotation.y += I * -Ce * 0.35), me && (me.rotation.y += I * fe * 0.3);
+    } else if (
+      (_e &&
+        _e.rotation.set(
+          -fe * 0.35 - LV.gl * 0.4,
+          0,
+          I * (-1.3 + fe * 0.28 + LV.gl * 0.5) + Math.sin(he * 1.6) * 0.012,
+        ),
+      le)
+    ) {
+      let Ie = g.wave > 0 ? Math.sin(Math.min(1, g.wave / 1.8) * Math.PI) : 0;
+      le.rotation.set(
+        -Ce * 0.45 - LV.gr * 0.4,
+        0,
+        I * (1.3 - Ie * 2 - Ce * 0.3 - LV.gr * 0.5),
+      ),
+        De &&
+          De.rotation.set(
+            0,
+            I * (-Ce * 1.25 - LV.gr * 0.9),
+            -I * Ie * (0.5 + 0.5 * Math.sin(he * 12)) * 0.9,
+          );
+    }
+    !AN.on && me && me.rotation.set(0, I * (fe * 1.1 + LV.gl * 0.9), 0);
+    let Xe = K("hips");
+    !AN.on && Xe &&
+      Xe.rotation.set(
+        0,
+        Math.sin(he * 0.55) * 0.05 + de * Math.sin(he * 1.7) * 0.03,
+        Math.sin(he * 0.9) * 0.012 + LV.wz,
+      );
+    {
+      let LS = K("leftShoulder"),
+        RS = K("rightShoulder");
+      !AN.on && LS && (LS.rotation.z = I * LV.sh), !AN.on && RS && (RS.rotation.z = -I * LV.sh);
+    }
+    v.update(ae), (s.style.opacity = (S.flush * 0.75).toFixed(3));
+    let Ue = g.view === "face" ? 1 : 0;
+    (r.style.opacity = (Ue * Zt((S.angry - 0.5) * 2, 0, 1)).toFixed(3)),
+      (r.style.transform = `scale(${1 + 0.18 * Math.sin(he * 12)}) rotate(${Math.sin(he * 5) * 9}deg)`),
+      o.forEach((Ie, L) => {
+        let oe = (he * 0.8 + L * 0.5) % 1;
+        (Ie.style.opacity = (
+          Ue *
+          Zt(S.sad, 0, 1) *
+          Math.sin(oe * Math.PI)
+        ).toFixed(3)),
+          (Ie.style.transform = `translateY(${oe * 34}px)`);
+      }),
+      a.render(u, h);
+  }
+  g.raf = requestAnimationFrame($e);
+  function q(O) {
+    let ee = i.getBoundingClientRect();
+    ee.width &&
+      ((g.lookT.x = Zt(
+        (O.clientX - (ee.left + ee.width / 2)) /
+          Math.max(180, window.innerWidth * 0.5),
+        -1,
+        1,
+      )),
+      (g.lookT.y = Zt(
+        (O.clientY - (ee.top + ee.height / 2)) /
+          Math.max(180, window.innerHeight * 0.5),
+        -1,
+        1,
+      )));
+  }
+  return (
+    window.addEventListener("pointermove", q, { passive: !0 }),
+    (i.style.cursor = "pointer"),
+    i.addEventListener("click", () => {
+      if (g.friendly) {
+        (g.pokeEmo = g.talking || g.ana ? "warm" : "idle"),
+          J("laugh"),
+          (g.hold = 1.2);
+        return;
+      }
+      (g.pokeEmo =
+        g.emo === "angry" ? "angry" : g.talking || g.ana ? "speak" : "idle"),
+        J("angry"),
+        (g.hold = 1.2);
+    }),
+    {
+      set: J,
+      setModel(O) {
+        W(O);
+      },
+      friendly(O) {
+        g.friendly = !!O;
+      },
+      react(O) {
+        O === "wave"
+          ? (playOnce("greet") || (g.wave = 1.8))
+          : O === "nod" && Math.random() < 0.35 && playOnce("vsign")
+          ? 0
+          : O === "bow"
+          ? playOnce("bow")
+          : O === "tilt"
+            ? (g.tilt = 1.4)
+            : O === "nod"
+              ? (g.nod = 1)
+              : O === "surprise" && (g.intro = 1);
+      },
+      quality() {
+        return c;
+      },
+      setView(O) {
+        (O === "body" || O === "face" || O === "bust") && (g.view = O);
+      },
+      dbg: g,
+      anim: () => (AN.on ? AN.curName : "") + (AN.busy > 0 ? "+gest" : ""),
+      play: (n) => playOnce(n),
+      talking: (O) => {
+        g.talking = !!O;
+      },
+      analyser: (O) => {
+        (g.ana = O || null), (g.buf = null);
+      },
+      enter() {
+        (g.intro = 1),
+          AN.on ? playOnce("greet") || (g.wave = 1.8) : (g.wave = 1.8),
+          i.classList.remove("av-pop"),
+          i.offsetWidth,
+          i.classList.add("av-pop");
+      },
+      emotion: () => g.emo,
+      isReady: () => p,
+      hasFailed: () => m,
+      onFail(O) {
+        (g.onFail = O), m && O();
+      },
+      destroy() {
+        AN.mx && AN.mx.stopAllAction(), (AN.mx = null),
+        cancelAnimationFrame(g.raf),
+          window.removeEventListener("pointermove", q);
+        try {
+          a.dispose();
+        } catch {}
+      },
+    }
+  );
+}
+
+export function create(i, e) { return _y(i, e); }
