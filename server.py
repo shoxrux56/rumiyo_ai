@@ -2413,12 +2413,13 @@ def hist_facts(uid):
             st += 1
             c = c - timedelta(days=1)
         ls, ltd = lesson_streak(uid)
+        sk = ""
         if ls >= 1 and ltd:
-            out.append(f"- 🔥 LESSON STREAK: {ls} day(s) in a row finished lessons, including today. Praise it like Duolingo, in your character: "
-                       f"«{ls} kun ketma-ket dars qildingiz, molodets! Olovingiz yonyapti 🔥», and say tomorrow it will be {ls + 1}.")
+            sk = (f"\n🔥 STREAK (MUST SAY in your FIRST reply, in your own character, warmly and joyfully): the learner has finished lessons {ls} day(s) in a row, today included. "
+                  f"Congratulate them like Duolingo: «Tabriklayman! {ls} kun ketma-ket dars qildingiz, olovingiz yonyapti 🔥 Ertaga {ls + 1} bo'ladi!» (say it in your own words, once).")
         elif ls >= 1:
-            out.append(f"- 🔥 LESSON STREAK: {ls} day(s) in a row, but TODAY's lesson is NOT done yet. Warn playfully: if they don't finish a lesson today, "
-                       f"their {ls}-day fire goes out («bugun dars qilmasangiz, {ls} kunlik olovingiz o'chib qoladi!»), and push them to do it.")
+            sk = (f"\n🔥 STREAK (MUST SAY in your FIRST reply, playfully): the learner has a {ls}-day lesson streak but has NOT finished today's lesson yet. "
+                  f"Warn them: «Bugun dars qilmasangiz, {ls} kunlik olovingiz o'chib qoladi!» and push them to do today's lesson (once).")
         elif st >= 2:
             out.append(f"- Streak: {st} days in a row (praise it).")
         todays = [r for r in lrows if r[3] >= t0]
@@ -2428,7 +2429,7 @@ def hist_facts(uid):
             out.append("- Today the learner has NOT finished any lesson yet.")
         out.append(f"- Lessons finished in total (with this site): {len({r[0] for r in lrows})}.")
         out.append(f"- Time already talked with you today: {int((daily_secs() - left_for(uid)) / 60)} min of {int(daily_secs() / 60)} min daily.")
-        return "\n".join(out)
+        return "\n".join(out) + sk
     except Exception as e:
         print("hist_facts:", type(e).__name__)
         return ""
