@@ -1628,7 +1628,7 @@ async def ai_live(request):
                    "and you will talk about the lesson sentences together, listen to their pronunciation and correct it yourself (there is no separate written test)."
                    % (info.get("l") or "A1", info.get("k") or "", info.get("l") or "A1", info.get("k") or ""))
     if mode not in (5,):
-        sysmsg += (("" if info.get("rc") == "s" else RAPPORT)) + HUMAN_SPEECH + char_lines(info) + hist_facts(uid)
+        sysmsg += (("" if info.get("rc") == "s" else RAPPORT)) + HUMAN_SPEECH + char_lines(info) + hist_facts(uid, info)
         if mode == 6 and info.get("k"):   # darsni oxirigacha tugatgan = o'tgan   # darsdan keyingi suhbat: xayrlashishda keyingi dars haqida o'zi aytadi
             k = int(info["k"])
             nxt = ("hozirning o'zida ochiq (VIP: kutmaydi)" if info.get("vp") else "ertaga soat %d:00 da ochiladi" % int(info.get("uh") or 6))
@@ -2198,7 +2198,7 @@ async def ai_me(request):
     uid = int(info["u"])
     a, c, left = resolve_pick(uid)
     try:
-        sk, sk_today = lesson_streak(uid)
+        sk, sk_today = lesson_streak(uid, info)
     except Exception:
         sk, sk_today = 0, False
     return web.json_response({"ok": True, "avatar": a or "", "char": c or "", "g": get_gender(uid) or "", "lock_left": left,
@@ -2371,7 +2371,18 @@ async def week_facts(info):
 
 
 
-def lesson_streak(uid):
+def lesson_streak(uid, info=None):
+    """Bot bilgan haqiqiy qiymat (havoladagi sk/st) asosiy: Render bepul rejasida server diski qayta ishga tushganda tozalanadi.
+    Bot bugun hali dars qilmagan desa-yu, saytda bugun dars tugatilgan bo'lsa, bir kun qo'shiladi."""
+    if info and "sk" in info:
+        sk, st = int(info.get("sk") or 0), bool(info.get("st"))
+        if not st and db.execute("SELECT 1 FROM lres WHERE u=? AND ts>=?", (uid, int(datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()))).fetchone():
+            return sk + 1, True
+        return sk, st
+    return _lesson_streak_db(uid)
+
+
+def _lesson_streak_db(uid):
     """Duolingo kabi: necha kun ketma-ket dars TUGATGAN (lres). Bugun hali qilmagan bo'lsa, kechagacha sanaladi (olov hali yonib turibdi)."""
     days = {datetime.fromtimestamp(r[0], TZ).date() for r in db.execute("SELECT ts FROM lres WHERE u=?", (uid,))}
     d = datetime.now(TZ).date()
@@ -2385,7 +2396,7 @@ def lesson_streak(uid):
     return st, done_today
 
 
-def hist_facts(uid):
+def hist_facts(uid, info=None):
     """O'quvchi tarixi (haqiqiy ma'lumot): oxirgi kirish, ketma-ket kunlar, bugungi darslar. Rumiyo shuni tabiiy eslatadi."""
     try:
         td = today()
@@ -2412,7 +2423,7 @@ def hist_facts(uid):
         while c.strftime("%Y-%m-%d") in days:
             st += 1
             c = c - timedelta(days=1)
-        ls, ltd = lesson_streak(uid)
+        ls, ltd = lesson_streak(uid, info)
         sk = ""
         if ls >= 1 and ltd:
             sk = (f"\n🔥 STREAK (MUST SAY in your FIRST reply, in your own character, warmly and joyfully): the learner has finished lessons {ls} day(s) in a row, today included. "
