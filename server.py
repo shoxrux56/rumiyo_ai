@@ -2498,6 +2498,53 @@ async def tts_sweet(text):
     return None
 
 
+
+DAILY_VOICE_NAME = os.getenv("DAILY_VOICE_NAME", "") or None     # bo'sh: saytdagi iliq Rumiyo ovozi (Zephyr)
+
+
+async def tts_live(text, voice=None):
+    """Rumiyoning saytdagi JONLI ovozi (Gemini Live) bilan matnni aytdirib, MP3 qaytaradi. Bo'lmasa None."""
+    try:
+        import lameenc
+    except Exception:
+        return None
+    voice = voice or DAILY_VOICE_NAME or persona_voice("f", "friendly")
+    sysmsg = ("You are Rumiyo, a young Uzbek woman teacher with a very sweet, warm, cheerful voice. "
+              "When the user gives you a text, SAY IT ALOUD EXACTLY, word for word, in natural Uzbek, smiling, affectionate and playful, "
+              "with lively intonation and a soft little laugh where it fits. Do not add, translate, explain or repeat anything.")
+    async with aiohttp.ClientSession() as http:
+        op = await live_open(http, sysmsg, voice=voice)
+        if not op:
+            return None
+        up = op[0]
+        pcm = bytearray()
+        try:
+            await up.send_str(json.dumps({"clientContent": {"turns": [{"role": "user", "parts": [{"text": "Ayting: " + text}]}], "turnComplete": True}}))
+            end = time.time() + 45
+            while time.time() < end:
+                msg = await asyncio.wait_for(up.receive(), timeout=20)
+                if msg.type not in (aiohttp.WSMsgType.TEXT, aiohttp.WSMsgType.BINARY):
+                    break
+                js = json.loads(msg.data if isinstance(msg.data, str) else msg.data.decode("utf-8", "ignore"))
+                sc = js.get("serverContent") or {}
+                for p in (sc.get("modelTurn") or {}).get("parts") or []:
+                    d = (p.get("inlineData") or {}).get("data")
+                    if d:
+                        pcm += base64.b64decode(d)
+                if sc.get("turnComplete") or sc.get("generationComplete") and pcm:
+                    break
+        except Exception as e:
+            print("tts_live:", type(e).__name__, str(e)[:100])
+        finally:
+            if not up.closed:
+                await up.close()
+    if len(pcm) < 24000:          # yarim soniyadan qisqa: yaroqsiz
+        return None
+    enc = lameenc.Encoder()
+    enc.set_bit_rate(96); enc.set_in_sample_rate(24000); enc.set_channels(1); enc.set_quality(2)
+    return bytes(enc.encode(bytes(pcm)) + enc.flush())
+
+
 async def admin_voice(request):
     """Bot Rumiyo ovozida qisqa ovozli xabar (MP3) so'raydi.
     {"text": "...", "persona": "friendly"} yoki {"ctx": {...}, "text": "zaxira matn"}: ctx bo'lsa Rumiyoning o'zi vaziyatga qarab gap o'ylab topadi."""
@@ -2518,12 +2565,14 @@ async def admin_voice(request):
     try:
         if not os.path.exists(path):
             data = None
-            if persona == "sweet" and os.getenv("SWEET_TTS") != "0":
+            if persona == "sweet":      # kunlik xabar: faqat Rumiyoning jonli ovozi; robotga o'xshagan zaxira ovoz ishlatilmaydi
                 try:
-                    data = await asyncio.wait_for(tts_sweet(text), 45)
+                    data = await asyncio.wait_for(tts_live(text), 60)
                 except Exception as e:
-                    print("shirin ovoz:", type(e).__name__)
-            if not data:
+                    print("jonli ovoz:", type(e).__name__)
+                if not data and os.getenv("SWEET_TTS") == "1":
+                    data = await asyncio.wait_for(tts_sweet(text), 45)
+            else:
                 data = await asyncio.wait_for(tts(text, VOICE_EMO[persona], UZ_VOICE), 40)
             os.makedirs(VOICE_DIR, exist_ok=True)
             with open(path, "wb") as f:
