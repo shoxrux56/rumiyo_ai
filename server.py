@@ -2556,91 +2556,6 @@ async def tts_live(text, voice=None):
     return bytes(enc.encode(bytes(pcm)) + enc.flush())
 
 
-
-# ---------- Baza nusxasi bot orqali Telegram kanalida saqlanadi (Render diski qayta yonganda tozalanadi) ----------
-BOOT_ID = secrets.token_hex(6)       # server har ishga tushganda yangi: bot shundan "server qayta yondi, bazani qaytar" deb biladi
-DB_FILE = os.path.join(DATA_DIR, "rumiyo.db")
-
-
-async def admin_dbinfo(request):
-    if not is_admin(request):
-        return denied()
-    return web.json_response({"ok": True, "boot": BOOT_ID, "changes": db.total_changes,
-                              "rows": sum(db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("notes", "lres", "use"))})
-
-
-async def admin_dbdump(request):
-    """Butun bazaning nusxasi (bitta SQLite fayl)."""
-    if not is_admin(request):
-        return denied()
-    tmp = DB_FILE + ".dump"
-    dst = sqlite3.connect(tmp)
-    try:
-        db.backup(dst)
-    finally:
-        dst.close()
-    with open(tmp, "rb") as f:
-        data = f.read()
-    os.remove(tmp)
-    return web.Response(body=data, content_type="application/octet-stream", headers={"X-Boot": BOOT_ID, "X-Changes": str(db.total_changes)})
-
-
-def _merge_db(path):
-    """Kanaldagi nusxani hozirgi bazaga QO'SHADI (o'chirmaydi): qayta yongandan keyin yozilgan yangi ma'lumot ham qoladi."""
-    db.execute("ATTACH DATABASE ? AS up", (path,))
-    n = 0
-    try:
-        tabs = [r[0] for r in db.execute("SELECT name FROM up.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
-        mine = {r[0] for r in db.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
-        for t in tabs:
-            if t not in mine:
-                continue
-            a = [r[1] for r in db.execute(f"PRAGMA up.table_info({t})")]
-            b = [r[1] for r in db.execute(f"PRAGMA main.table_info({t})")]
-            cols = [c for c in b if c in a]
-            cl = ",".join(cols)
-            before = db.total_changes
-            if t == "use":
-                db.execute(f"INSERT INTO main.use({cl}) SELECT {cl} FROM up.use WHERE 1 "
-                           "ON CONFLICT(user_id, day) DO UPDATE SET secs=max(main.use.secs, excluded.secs)")
-            elif "id" in cols:       # avtomatik raqamli jadvallar: raqami band bo'lsa, yangi raqam bilan qo'shiladi
-                rest = [c for c in cols if c != "id"]
-                rl = ",".join(rest)
-                db.execute(f"INSERT INTO main.{t}({cl}) SELECT {cl} FROM up.{t} WHERE id NOT IN (SELECT id FROM main.{t})")
-                same = " AND ".join(f"m.{c} IS u.{c}" for c in rest)
-                db.execute(f"INSERT INTO main.{t}({rl}) SELECT {rl} FROM up.{t} u WHERE NOT EXISTS (SELECT 1 FROM main.{t} m WHERE {same})")
-            else:
-                db.execute(f"INSERT OR IGNORE INTO main.{t}({cl}) SELECT {cl} FROM up.{t}")
-            n += db.total_changes - before
-        db.commit()
-    finally:
-        db.execute("DETACH DATABASE up")
-    return n
-
-
-async def admin_dbload(request):
-    if not is_admin(request):
-        return denied()
-    data = await request.read()
-    if not data.startswith(b"SQLite format 3"):
-        return web.json_response({"ok": False, "error": "bad file"}, status=400)
-    tmp = DB_FILE + ".load"
-    with open(tmp, "wb") as f:
-        f.write(data)
-    try:
-        n = _merge_db(tmp)
-    except Exception as e:
-        print("bazani tiklash:", type(e).__name__, str(e)[:120])
-        return web.json_response({"ok": False, "error": type(e).__name__}, status=500)
-    finally:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-    print("baza kanaldan tiklandi:", n, "qator")
-    return web.json_response({"ok": True, "rows": n, "boot": BOOT_ID})
-
-
 async def admin_voice(request):
     """Bot Rumiyo ovozida qisqa ovozli xabar (MP3) so'raydi.
     {"text": "...", "persona": "friendly"} yoki {"ctx": {...}, "text": "zaxira matn"}: ctx bo'lsa Rumiyoning o'zi vaziyatga qarab gap o'ylab topadi."""
@@ -2762,9 +2677,6 @@ def add_routes(app, prefix=""):
     app.router.add_post(p + "/admin/keys", admin_keys)
     app.router.add_post(p + "/admin/voice", admin_voice)
     app.router.add_post(p + "/admin/reset_user", admin_reset_user)
-    app.router.add_get(p + "/admin/dbinfo", admin_dbinfo)
-    app.router.add_get(p + "/admin/dbdump", admin_dbdump)
-    app.router.add_post(p + "/admin/dbload", admin_dbload)
     app.router.add_get(p + "/admin/selftest", admin_selftest)
     app.router.add_get(p + "/", page)
     vrmdir = os.path.join(HERE, "vrm")
@@ -2782,7 +2694,7 @@ def add_routes(app, prefix=""):
 
 
 def make_app():
-    app = web.Application(client_max_size=32 * 1024 * 1024)
+    app = web.Application(client_max_size=4 * 1024 * 1024)
     add_routes(app)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))
     return app
