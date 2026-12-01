@@ -2201,8 +2201,21 @@ async def ai_me(request):
         sk, sk_today = lesson_streak(uid, info)
     except Exception:
         sk, sk_today = 0, False
+    tok = ""
+    try:   # eski «Darsni ochish» havolasi, lekin dars allaqachon tugagan: «darsni boshlang» emas, darsdan keyingi suhbat
+        if info.get("h") in (1, 2) and info.get("i") and info.get("d"):
+            row = db.execute("SELECT s, n FROM lres WHERE u=? AND lid=? ORDER BY ts DESC LIMIT 1", (uid, int(info["i"]))).fetchone()
+            if row or info.get("f"):
+                new = dict(info)
+                new.pop("p", None)
+                new["h"], new["e"] = 6, int(time.time()) + 86400
+                if row:
+                    new["s"], new["n"] = row
+                tok = sign_token(new)
+    except Exception as e:
+        print("tugagan dars havolasi:", type(e).__name__)
     return web.json_response({"ok": True, "avatar": a or "", "char": c or "", "g": get_gender(uid) or "", "lock_left": left,
-                              "streak": sk, "streak_today": bool(sk_today)})
+                              "streak": sk, "streak_today": bool(sk_today), "token": tok})
 
 
 async def ai_end(request):

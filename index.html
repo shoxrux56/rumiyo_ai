@@ -496,6 +496,10 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
   }
   fetch("ai/me?t=" + encodeURIComponent(token)).then(function (r) { return r.json(); }).then(function (j) {
     if (!j || !j.ok) return;
+    if (j.token) {       // dars allaqachon tugagan: darsdan keyingi suhbatga o'tamiz
+      token = j.token; parseTI(); try { history.replaceState(null, "", location.pathname + "?t=" + encodeURIComponent(token) + location.hash); } catch (e) {}
+      var tp = document.getElementById("h-topic"); if (tp) tp.textContent = EN ? "Lesson done! Now we say today's sentences aloud and chat. Allow the microphone." : "Dars tugadi! Endi bugungi gaplarni birga aytamiz va suhbatlashamiz. Mikrofonga ruxsat bering.";
+    }
     showStreak(j.streak || 0, !!j.streak_today);
     if (AV[j.avatar] && CH[j.char]) { P = { a: j.avatar, c: j.char }; chosen = true; sel = { g: gender, a: P.a, c: P.c }; lockLeft = j.lock_left || 0; }
     applyPick(false); helloMode(); saveLocal();
