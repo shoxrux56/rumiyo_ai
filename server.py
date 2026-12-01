@@ -1627,8 +1627,19 @@ async def ai_live(request):
                    "Say it clearly in Uzbek, for example \"%s daraja, %s-dars\". Also tell them that after the lesson they come back to you "
                    "and you will talk about the lesson sentences together, listen to their pronunciation and correct it yourself (there is no separate written test)."
                    % (info.get("l") or "A1", info.get("k") or "", info.get("l") or "A1", info.get("k") or ""))
+    resumed = False
     if mode not in (5,):
         sysmsg += (("" if info.get("rc") == "s" else RAPPORT)) + HUMAN_SPEECH + char_lines(info) + hist_facts(uid, info)
+        if mode == 6 and info.get("i"):   # shu dars uchun bugun suhbat bo'lganmi: chiqib ketib qaytgan bo'lsa, mashq boshidan boshlanmaydi
+            _rk = "m6:%s:%s:%s" % (uid, info.get("i"), today())
+            if db.execute("SELECT 1 FROM smeta WHERE k=?", (_rk,)).fetchone():
+                resumed = True
+                sysmsg += ("\nRESUME (overrides the FLOW above): the learner ALREADY did today's pronunciation drill with you for this lesson, left in the middle and has now COME BACK. "
+                           "Do NOT start the drill again and do NOT repeat the sentences. Greet them happily for coming back in one short line (e.g. «Qaytdingizmi? Zo'r, davom etamiz!») "
+                           "and go straight to the FREE CONVERSATION (step 6) around today's words. The congratulation at the end still applies.\n")
+            else:
+                db.execute("INSERT OR IGNORE INTO smeta(k, v) VALUES(?, ?)", (_rk, "1"))
+                db.commit()
         if mode == 6 and info.get("k"):   # darsni oxirigacha tugatgan = o'tgan   # darsdan keyingi suhbat: xayrlashishda keyingi dars haqida o'zi aytadi
             k = int(info["k"])
             nxt = ("hozirning o'zida ochiq (VIP: kutmaydi)" if info.get("vp") else "ertaga soat %d:00 da ochiladi" % int(info.get("uh") or 6))
@@ -1669,6 +1680,8 @@ async def ai_live(request):
             opener = "(o'quvchi bugungi darsni hozirgina tugatdi: ismi bilan iliq salom ber, tabrikla va dars qanday bo'lganini so'ra; suhbat atigi bir daqiqa, keyin test)"
         elif mode == 8:
             opener = "(o'quvchi grammatika mavzusini o'rganib bo'ldi va og'zaki grammatika testiga keldi: ismi bilan iliq salom ber, test tez va qiziq bo'lishini ayt, 1-savolni darhol ber)"
+        elif mode == 6 and resumed:
+            opener = "(o'quvchi suhbatdan chiqib ketib, QAYTIB KELDI: xursand bo'lib qisqa kutib ol («Qaytdingizmi? Zo'r, davom etamiz!»), talaffuz mashqini boshidan boshlama, bugungi so'zlar atrofida erkin suhbatni davom ettir va savol ber)"
         elif mode == 6:
             opener = "(o'quvchi bugungi darsni hozirgina tugatdi va gaplarni talaffuz qilishga keldi: ismi bilan iliq salom ber, darsni tugatgani uchun qisqa tabrikla, talaffuzini tuzatishingni ayt va birinchi gapni ayttir; keyin esa uzoq, jonli suhbat bo'ladi)"
         elif mode == 5:
