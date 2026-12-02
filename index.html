@@ -552,9 +552,9 @@ body.stage #b-mic{width:64px;height:64px}
     try {
       var el = document.getElementById("streak");
       if (!el) { el = document.createElement("div"); el.id = "streak"; document.body.appendChild(el); }
-      if (!n) { el.style.display = "none"; return; }
+      if (!n) { el.className = "warn"; el.innerHTML = '<b>🔥 0</b><span>darsni tugating, olov yonadi!</span>'; el.style.display = "flex"; return; }   // Duolingo kabi: 0 bo'lsa ham kulrang olov ko'rinadi
       el.className = today ? "on" : "warn";
-      el.innerHTML = '<b>🔥 ' + n + '</b><span>' + (today ? "kun ketma-ket!" : "kun · bugun dars qiling, olov o'chmasin!") + '</span>';
+      el.innerHTML = '<b>🔥 ' + n + '</b><span>' + (today ? "kun ketma-ket!" : "kun · bugun tugatmasangiz, olov o'chadi!") + '</span>';
       el.style.display = "flex";
       streakPop(n, today, el);
     } catch (e) {}
