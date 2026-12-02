@@ -1668,6 +1668,12 @@ async def ai_live(request):
         sysmsg += ("\n\nTOOL RULE: function calls are invisible screen actions. NEVER announce, explain, describe or translate them (never say things like "
                    "\"I will now display the button\"). NEVER speak English narration or thoughts aloud: speak only Uzbek, plus the target-language sentences the lesson needs. "
                    "After a function call stay completely silent until the learner speaks.")
+    if intro and mode not in (3, 4, 7):          # bugun shu dars uchun salom berilganmi? Qayta kirsa, qayta salom bermaydi
+        gk = greet_key(uid, info)
+        if db.execute("SELECT 1 FROM smeta WHERE k=?", (gk,)).fetchone():
+            sysmsg += REGREET
+        else:
+            db.execute("INSERT OR REPLACE INTO smeta(k, v) VALUES(?, ?)", (gk, "1")); db.commit()
     np_clip = request.query.get("np") == "1"          # salomlashuv tayyor ovoz yozuvi bilan allaqachon aytilgan
     if np_clip:
         sysmsg += ("\n\nIMPORTANT: a short pre-recorded greeting (a warm hello) is ALREADY playing to the learner right now. "
@@ -2221,6 +2227,16 @@ async def ai_turn(request):
     return resp
 
 
+REGREET = ("\n\nCAME BACK AGAIN (this OVERRIDES the FLOW above): you ALREADY greeted this learner today and they came back WITHOUT doing the lesson. "
+           "Do NOT greet, do NOT say hello/salom, do NOT introduce yourself, no small talk, no questions about their day. "
+           "Your FIRST line is one short playful sentence (vary it), e.g. \"Yana keldingizmi? Avval dars, keyin gaplashamiz! Pastdagi «Darslar»ni bosing 😉\", "
+           "and IMMEDIATELY call the function show_lesson_button. Then follow step 3 of the FLOW (keep sending them to the lesson).")
+
+
+def greet_key(uid, info):
+    return "gr:%s:%s:%s" % (uid, today(), info.get("i") or info.get("d") or 0)
+
+
 async def ai_me(request):
     """Sahifa ochilganda: tanlangan ustoz, o'quvchi jinsi va o'zgartirish qulfi qancha qolgani."""
     info = verify(request.query.get("t", ""))
@@ -2246,7 +2262,8 @@ async def ai_me(request):
     except Exception as e:
         print("tugagan dars havolasi:", type(e).__name__)
     return web.json_response({"ok": True, "avatar": a or "", "char": c or "", "g": get_gender(uid) or "", "lock_left": left,
-                              "streak": sk, "streak_today": bool(sk_today), "token": tok})
+                              "streak": sk, "streak_today": bool(sk_today), "token": tok,
+                              "greeted": bool(not tok and db.execute("SELECT 1 FROM smeta WHERE k=?", (greet_key(uid, info),)).fetchone())})
 
 
 async def ai_end(request):

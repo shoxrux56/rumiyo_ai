@@ -714,6 +714,7 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
       var tp = document.getElementById("h-topic"); if (tp) tp.textContent = EN ? "Lesson done! Now we say today's sentences aloud and chat. Allow the microphone." : "Dars tugadi! Endi bugungi gaplarni birga aytamiz va suhbatlashamiz. Mikrofonga ruxsat bering.";
     }
     showStreak(j.streak || 0, !!j.streak_today);
+    if (!j.token && (j.greeted || greetedLocal()) && TI.h !== 3 && TI.h !== 6 && TI.h !== 8 && lessonUrl()) cameBack();
     if (AV[j.avatar] && CH[j.char]) { P = { a: j.avatar, c: j.char }; chosen = true; sel = { g: gender, a: P.a, c: P.c }; lockLeft = j.lock_left || 0; }
     applyPick(false); helloMode(); saveLocal();
   }).catch(function () {});
@@ -882,7 +883,7 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
     a.style.left = Math.round(r.left + r.width / 2) + "px"; a.style.bottom = Math.round(window.innerHeight - r.top + 4) + "px";
     document.body.appendChild(a); tb.classList.add("glow");
     function off() { if (a.parentNode) a.parentNode.removeChild(a); tb.classList.remove("glow"); }
-    tb.addEventListener("click", off, { once: true }); setTimeout(off, 15000);
+    tb.addEventListener("click", off, { once: true });      // o'quvchi «Darslar»ni bosmaguncha turadi
   }
   function showTab(t) {
     LES.on = t === "les";
@@ -1076,11 +1077,22 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
       src.onended = function () { var k = L.srcs.indexOf(src); if (k >= 0) L.srcs.splice(k, 1); if (!L.srcs.length) { L.aiT = Date.now(); if (!L.ptt && !L.muted) setTimeout(function () { micWatch(L); }, 750); else if (L.ptt) { micUI("idle"); state("Sizning navbatingiz: tugmani bosib gapiring"); } } };
     } catch (e) { L.clipFail = true; }
   }
+  // bugun salom berilgan: qayta kirsa Rumiyo salom bermaydi, darrov «Darslar»ni ko'rsatadi
+  var GREETED = false;
+  function gKey() { var d = new Date(); return "rumiyo_gr_" + (TI.u || 0) + "_" + d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate() + "_" + (TI.i || TI.d || 0); }
+  function greetedLocal() { try { return !!localStorage.getItem(gKey()); } catch (e) { return false; } }
+  function cameBack() {
+    GREETED = true;
+    var tp = $("h-topic"); if (tp) tp.textContent = EN ? "Lesson first, then we talk! 😉 Tap «Darslar» below." : "Avval dars, keyin suhbat! 😉 Pastdagi «Darslar»ni bosing.";
+    var hs = document.querySelector("#s-hello .state"); if (hs) hs.style.visibility = "hidden";
+    setTimeout(pointToLessons, 1600);
+  }
   function liveStart(j) {
+    if (TI.h && TI.h !== 3 && TI.h !== 6 && TI.h !== 8) { try { localStorage.setItem(gKey(), "1"); } catch (e) {} }
     setLeft(j.left);
     var AC = window.AudioContext || window.webkitAudioContext, ws;
     var proto = location.protocol === "https:" ? "wss:" : "ws:", base = location.pathname.replace(/[^\/]*$/, "");
-    var clip = pickClip(), clipP = null;
+    var clip = GREETED ? null : pickClip(), clipP = null;     // qayta kirganda tayyor «salom» yozuvi o'ynalmaydi
     if (clip) clipP = fetch("clips/" + clip.file).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(function () { return null; });
     try { ws = new WebSocket(proto + "//" + location.host + base + "ai/live?t=" + encodeURIComponent(token) + "&p=" + persona + "&g=" + gender + (clip ? "&np=1" : "")); } catch (e) { return classicStart(); }
     ws.binaryType = "arraybuffer";
