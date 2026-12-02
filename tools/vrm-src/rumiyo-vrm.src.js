@@ -683,7 +683,20 @@ function _y(i, e = {}) {
           (g.nextBlink =
             Math.random() < 0.22 ? 0.28 : 1.6 + Math.random() * 3.8)));
     let We = g.blink > 0 ? (g.blink < 1 ? g.blink : 2 - g.blink) : 0;
-    U.setValue("blink", S.happy > 0.7 ? 0.6 : We);
+    // TINGLASH: o'quvchi gapirayotganda ustoz diqqat bilan eshitadi
+    g.lsn = g.lsn || 0; g.lsn += ((g.listenOn && !g.talking ? 1 : 0) - g.lsn) * (1 - Math.exp(-ae * 3));
+    g.ul = (g.ul || 0) * Math.exp(-ae * 4);
+    if (g.lsn > 0.05) {
+      g.lnT = (g.lnT == null ? 1.5 : g.lnT) - ae;
+      if (g.lnT <= 0 && !(g.nod > 0) && !(g.tilt > 0)) {        // har 1.8-3.5 soniyada: "ha-ha, tushunyapman" deb bosh irg'aydi yoki boshini egadi
+        Math.random() < 0.7 ? (g.nod = 0.55) : (g.tilt = 1.4);
+        g.lnT = 1.8 + Math.random() * 1.7;
+      }
+      if (g.nextBlink > 2.2) g.nextBlink = 0.8 + Math.random() * 1.4;   // eshitganda tez-tez pirpiraydi
+    }
+    const sq = g.lsn * (0.16 + 0.06 * Math.sin(he * 0.7));     // ko'zlar sal qisilgan, diqqatli
+    U.setValue("blink", S.happy > 0.7 ? 0.6 : Math.max(We, sq));
+    if (g.lsn > 0.05) U.setValue("happy", Math.max(S.happy || 0, 0.22 * g.lsn));      // yengil tabassum
     for (const k of ["wink", "tongue", "blush", "wow", "xd", "tears"]) if (FX[k]) { FX[k].t += ae; if (FX[k].t >= FX[k].T) FX[k] = null; }
     {
       const ew = fxEnv(FX.wink), et = fxEnv(FX.tongue), eb = fxEnv(FX.blush), eo = fxEnv(FX.wow), ex = fxEnv(FX.xd);
@@ -742,9 +755,9 @@ function _y(i, e = {}) {
           g.look.y * 0.12 +
           Math.sin(he * 1.1) * 0.015 +
           g.lvl * 0.03 +
-          Se * 0.08,
+          Se * 0.08 + (g.lsn || 0) * (0.06 + Math.sin(he * 2.1) * 0.025 + (g.ul || 0) * 0.04),
         g.look.x * 0.3 + Je + Math.sin(he * 0.8) * 0.03,
-        j * 0.22 +
+        j * 0.22 + (g.lsn || 0) * (0.1 + Math.sin(he * 0.5) * 0.03) +
           Math.sin(he * 13) * 0.05 * (g.emo === "laugh" ? 1 : 0) +
           Math.sin(he * 1.3) * 0.02 +
           Je * 0.5,
@@ -893,6 +906,7 @@ function _y(i, e = {}) {
       face(n, sec) { if (["wink", "tongue", "blush", "wow", "xd"].indexOf(n) < 0) return !1; FX[n] = { t: 0, T: sec || { wink: 0.9, tongue: 1.6, blush: 2.8, wow: 1.6, xd: 1.4 }[n] }; n === "blush" && (g.lookT.y = -0.25); return !0; },
       wp: (bn) => { const bo = K(bn); if (!bo) return null; const w = new b(); bo.getWorldPosition(w); const q = w.clone().project(h); return { x: +w.x.toFixed(3), y: +w.y.toFixed(3), z: +w.z.toFixed(3), sx: +((q.x + 1) / 2).toFixed(2), sy: +((1 - q.y) / 2).toFixed(2), I: I }; },
       // Talking Tom: ustozga tegilganda (x, y: 0..1, ekran bo'yicha). Qaytaradi: "head" | "body" | ""
+      listening(on, lv) { g.listenOn = !!on; if (lv != null) g.ul = Math.max(g.ul || 0, +lv || 0); },
       poke(px, py) {
         if (!v) return "";
         const hd = K("head"), ch = K("chest") || K("spine");

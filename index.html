@@ -19,7 +19,7 @@
 })();
 </script>
 <link rel="preconnect" href="https://shoxrux56.github.io" crossorigin>
-<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=18" as="script" crossorigin>
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=19" as="script" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/ustoz-f1.vrm.gz?v=3" as="fetch" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/bg-room.webp" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -447,8 +447,8 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
 
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="try{Telegram.WebApp.ready();Telegram.WebApp.expand()}catch(e){}"></script>
 <!-- 3D ustoz GitHub Pages'dan (server yuklanmaydi); u ochilmasa, Render'dagi nusxasi -->
-<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=18" crossorigin></script>
-<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=18"><\/script>'); }</script>
+<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=19" crossorigin></script>
+<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=19"><\/script>'); }</script>
 <script>
 (function () {
   "use strict";
@@ -667,6 +667,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
       analyser: function (a) { st.ana = a || null; cur.analyser(a); }, enter: function () { cur.enter(); },
       react: function (n) { if (cur.react) cur.react(n); },
       poke: function (x, y) { return cur.poke ? cur.poke(x, y) : ""; },
+      listening: function (on, lv) { if (cur.listening) cur.listening(on, lv); },
       view: function (v, z) { if (cur.setView) { cur.setView(v, z); return true; } return false; },
       model: function (u, fr) { if (!cur.setModel) { if (u !== curUrl) { curUrl = u; useSvg(); } return; } if (cur.setModel) { cur.friendly(fr); if (u !== curUrl) { curUrl = u; clearTimeout(mt); mt = setTimeout(function () { try { cur.setModel(u); } catch (e) {} }, 180); } } },
       lite: function () { useSvg(); }
@@ -842,6 +843,19 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     if (n) { lastReact = now; avC.react(n); }
   }
   // harakat Rumiyo shu so'zni AYTAYOTGAN paytda chiqsin: matn ovozdan oldin keladi, shuning uchun navbatdagi ovoz o'ynalgunicha kutamiz
+  // o'quvchi gapirayotganda uning so'zlariga ustoz darrov javob qiladi (kulsa jilmayadi, salom desa qo'l silkitadi...)
+  var lastU = 0;
+  function reactUser(t) {
+    t = String(t || "").toLowerCase(); var now = Date.now(); if (!t || now - lastU < 2500) return;
+    var A = "['\u2018\u2019\u02bb\u02bc`]?", r = "";
+    if (/\b(ha-?ha|haha+|xa-?xa|xaxa|hi-?hi|hih)\b|kuldim|kulgili|smeshno|смешно|хаха/.test(t)) r = "blush";
+    else if (/(^|\s)(salom|assalom|привет|здравствуй|hello|hi)\b/.test(t)) r = "wave";
+    else if (new RegExp("rahmat|raxmat|спасибо|thank").test(t)) r = "nod";
+    else if (new RegExp("tushunmadim|bilmayman|qanday|nima\\b|не понял|не знаю").test(t)) r = "tilt";
+    else if (new RegExp("charchadim|xafa|yomon|qiyin|zerikdim|устал").test(t)) r = "tilt";
+    else if (new RegExp("zo" + A + "r|ajoyib|yoqdi|qoyil|супер|класс").test(t)) r = "wow";
+    if (r) { lastU = now; avC.react(r); }
+  }
   function reactSync(L, t) {
     L.rx = (L.rx || "") + (t || "");
     var end = /[\s.,!?\u2026]$/.test(L.rx) ? L.rx.length : L.rx.search(/[\s.,!?\u2026][^\s.,!?\u2026]*$/);   // faqat to'liq aytilgan so'zlar
@@ -1033,6 +1047,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
   function micUI(mode) {   // on = mikrofon eshityapti, off = o'chiq, wait = ustoz gapiryapti
     var o = $("b-mic"); o.classList.toggle("rec", mode === "on"); o.classList.toggle("off", mode === "off"); o.classList.toggle("wait", mode === "wait");
     if (mode !== "on") o.style.setProperty("--lv", 0);
+    avC.listening(mode === "on");      // o'quvchi gapirganda ustoz eshitayotgandek: bosh irg'aydi, ko'zlarini qisadi
     ms.hidden = false; ms.className = mode === "idle" ? "off" : mode;
     ms.lastChild.textContent = mode === "idle" ? "Gapirish uchun bosing" : mode === "on" ? (live && live.ptt ? "Gapiring, tugatgach yana bosing" : "Eshityapman, gapiring 🎙") : mode === "off" ? "Mikrofon o'chiq: bosib yoqing" : "Rumiyo gapiryapti…";
   }
@@ -1182,7 +1197,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
         if (!L.ptt && micClosed(L)) return;   // Rumiyo gapirayotganda (va gapi tugagach ozgina vaqt) mikrofon eshitmaydi: eko bo'lmasin
         if (L.ptt && !L.talking && L.pre.length > 8) L.pre.shift();
         var f = e.inputBuffer.getChannelData(0), n = Math.floor(f.length / ratio), o = new Int16Array(n);
-        if (!L.ptt || L.talking) { var sq = 0; for (var q = 0; q < f.length; q += 4) sq += f[q] * f[q]; $("b-mic").style.setProperty("--lv", Math.min(1, Math.sqrt(sq / (f.length / 4)) * 9).toFixed(2)); }
+        if (!L.ptt || L.talking) { var sq = 0; for (var q = 0; q < f.length; q += 4) sq += f[q] * f[q]; var ulv = Math.min(1, Math.sqrt(sq / (f.length / 4)) * 9); $("b-mic").style.setProperty("--lv", ulv.toFixed(2)); if (ulv > 0.25) avC.listening(true, ulv); }
         for (var i = 0; i < n; i++) {
           var a = Math.floor(i * ratio), b = Math.min(f.length, Math.floor((i + 1) * ratio)), sum = 0, c = 0;
           for (var k = a; k < b; k++) { sum += f[k]; c++; }
@@ -1205,7 +1220,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
         });
       }
       if (o.t === "ready") { L.ready = true; L.ptt = o.ptt !== false; setLeft(o.left); $("b-mic").disabled = false; if (L.ptt) { micUI("idle"); state("Rumiyo salom beryapti… gapirmoqchi bo'lsangiz tugmani bosing"); } else { L.aiTurn = true; L.aiT = Date.now(); micUI("wait"); state("Rumiyo gapiryapti… u tugagach mikrofon o'zi ochiladi"); } }
-      else if (o.t === "in") { if (!L.curMe) L.curMe = mkBubble("me"); L.curMe.textContent += o.text; L.curAi = null; $("log").scrollTop = 1e9; }
+      else if (o.t === "in") { if (!L.curMe) L.curMe = mkBubble("me"); L.curMe.textContent += o.text; reactUser(o.text); L.curAi = null; $("log").scrollTop = 1e9; }
       else if (o.t === "out") { reactSync(L, o.text); if (!L.curAi) L.curAi = mkBubble("ai"); L.curAi.textContent += o.text; L.curMe = null; $("log").scrollTop = 1e9; L.outText = (L.outText || "") + o.text; var mo = moodFrom(L.outText); if (mo !== "speak") L.mood = mo; if (L.srcs.length) setAv(L.mood || "speak"); }
       else if (o.t === "int") { liveStopPlay(L); L.aiTurn = false; L.curAi = null; }
       else if (o.t === "turn") { L.curMe = null; L.curAi = null; L.outText = ""; L.rx = ""; L.rxp = 0; L.mood = "speak"; L.aiTurn = false; setTimeout(function () { micWatch(L); }, 900); if (L.ptt && !L.talking) { micUI("idle"); state("Sizning navbatingiz: tugmani bosib gapiring"); } }
