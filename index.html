@@ -19,7 +19,7 @@
 })();
 </script>
 <link rel="preconnect" href="https://shoxrux56.github.io" crossorigin>
-<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=15" as="script" crossorigin>
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=16" as="script" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/ustoz-f1.vrm?v=3" as="fetch" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/bg-room.webp" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -325,6 +325,14 @@ body.app #s-end .mid{gap:12px}
 body.app #s-end h1{color:var(--ink);font-weight:900}
 body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shadow:0 5px 0 #46a302;border-radius:18px;font-weight:900;padding:15px 26px}
 @media (max-height:640px){body.app.hs #h-topic{font-size:13px;padding:9px 12px}body.app.hs #b-go{width:70px;height:70px}body.app.stage #b-mic{width:60px;height:60px}body.app.stage #cap{max-height:20vh;font-size:14px}}
+#lesarrow{position:fixed;z-index:61;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;animation:laIn .4s cubic-bezier(.2,1.6,.4,1) both}
+#lesarrow span{background:#58cc02;color:#fff;font:900 13px/1 Nunito,system-ui,sans-serif;padding:8px 12px;border-radius:12px;box-shadow:0 3px 0 #46a302,0 6px 14px rgba(0,0,0,.2);white-space:nowrap}
+#lesarrow i{font-style:normal;font-size:34px;line-height:1;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25));animation:laB .7s ease-in-out infinite alternate}
+@keyframes laIn{from{opacity:0;transform:translate(-50%,20px) scale(.6)}}
+@keyframes laB{to{transform:translateY(8px)}}
+#tabs button.glow .ic{background:#e4f8d4;animation:tbGlow 1s ease-in-out infinite}
+#tabs button.glow{color:#3f9e00}
+@keyframes tbGlow{50%{box-shadow:0 0 0 6px rgba(88,204,2,.25)}}
 </style>
 </head>
 <body>
@@ -383,8 +391,8 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <!-- 3D ustoz GitHub Pages'dan (server yuklanmaydi); u ochilmasa, Render'dagi nusxasi -->
-<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=15" crossorigin></script>
-<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=15"><\/script>'); }</script>
+<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=16" crossorigin></script>
+<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=16"><\/script>'); }</script>
 <script>
 (function () {
   "use strict";
@@ -865,6 +873,17 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
       var u2 = dayUrl(+b.dataset.d); if (u2) location.href = u2; else lesToast("Bu darsni takrorlash uchun botdan oching");
     };
   }
+  // Rumiyo «Darslar» bo'limini ko'rsatadi: qo'li bilan ishora qiladi, pastdagi tugma ustida sakrab turgan qo'l belgisi
+  function pointToLessons() {
+    try { avC.react("pointdown"); setTimeout(function () { try { avC.react("nod"); } catch (e) {} }, 1800); } catch (e) {}
+    var tb = document.querySelector('#tabs [data-t=les]'); if (!tb || $("lesarrow")) return;
+    var r = tb.getBoundingClientRect(), a = document.createElement("div"); a.id = "lesarrow";
+    a.innerHTML = '<span>Darslar shu yerda!</span><i>👇</i>';
+    a.style.left = Math.round(r.left + r.width / 2) + "px"; a.style.bottom = Math.round(window.innerHeight - r.top + 4) + "px";
+    document.body.appendChild(a); tb.classList.add("glow");
+    function off() { if (a.parentNode) a.parentNode.removeChild(a); tb.classList.remove("glow"); }
+    tb.addEventListener("click", off, { once: true }); setTimeout(off, 15000);
+  }
   function showTab(t) {
     LES.on = t === "les";
     var el = $("les"); if (!el) return;
@@ -892,7 +911,7 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
     b.href = lessonUrl() || (botUrl.replace(/\?.*$/, "") + ((TI.h === 6 || TI.h === 8) ? "" : "?start=dars"));
     b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);z-index:30;white-space:nowrap;width:auto;padding:12px 22px;box-shadow:0 6px 24px rgba(0,0,0,.35);text-decoration:none";
     var toLes = $("tabs") && lessonUrl() && TI.h !== 3 && TI.h !== 7;
-    if (toLes) { b.textContent = "📚 Darslarga o'tish"; var tb = document.querySelector('#tabs [data-t=les]'); if (tb) tb.classList.add("call"); }
+    if (toLes) { b.textContent = "📚 Darslarga o'tish"; var tb = document.querySelector('#tabs [data-t=les]'); if (tb) tb.classList.add("call"); pointToLessons(); }
     b.addEventListener("click", function (e) {
       if (toLes) { e.preventDefault(); showTab("les"); return; }     // Rumiyo: «Darslar bo'limiga o't, tugat, men ko'rib o'tiraman»
       if (lessonUrl()) return;      // saytning o'zida: trenerga o'tadi

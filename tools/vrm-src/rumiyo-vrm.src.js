@@ -41,6 +41,10 @@ const SYN = {
         [k * 0.9 + 0.45, { hips: [0, 0, 0], spine: [0.05, 0, 0], head: [-0.05, 0, 0], leftUpperArm: [0, 0.3, -0.3], rightUpperArm: [0, -0.3, 0.3], leftLowerArm: [0, 1.2, 0], rightLowerArm: [0, -1.2, 0] }]]; }).concat([[3.8, {}]]),
   wave1: () => { const up = { rightUpperArm: [0, -0.25, -0.75], rightLowerArm: [0, -0.35, 0.35] }, up2 = { rightUpperArm: [0, -0.25, -0.75], rightLowerArm: [0, -0.35, -0.35] };
     return [[0, {}], [0.35, up], ...rep(3, (k) => [[0.55 + k * 0.4, up2], [0.75 + k * 0.4, up]]), [2.0, up], [2.4, {}]]; },
+  // pastdagi «Darslar» tugmasini ko'rsatish: chap qo'li pastga-o'ngga cho'zilgan, boshi o'sha tomonga egilgan, barmog'i bilan ikki marta "u yerda!" qiladi
+  pointdown: () => { const p = { leftUpperArm: [0, 0.75, -0.4], leftLowerArm: [0, 0.15, 0], leftHand: [0, 0, 0.2], head: [-0.18, 0.18, 0.12], neck: [-0.05, 0.05, 0], spine: [0, 0.06, 0.05] };
+    const q = Object.assign({}, p, { leftUpperArm: [0, 0.82, -0.52] });
+    return [[0, {}], [0.4, p], [0.7, q], [1.0, p], [1.3, q], [1.6, p], [2.4, p], [2.9, {}]]; },
   // yig'lash: ikki qo'l bilan ko'zini artadi, boshi egilgan, yelkalari hiqillab silkinadi
   cry: () => { const p = { leftUpperArm: [0, 0.5, -0.12], rightUpperArm: [0, -0.5, 0.12], leftLowerArm: [0, 2.55, 0], rightLowerArm: [0, -2.55, 0], head: [-0.22, 0, 0], neck: [-0.08, 0, 0], spine: [-0.05, 0, 0] };
     const q = Object.assign({}, p, { head: [-0.3, 0, 0.04], spine: [-0.1, 0, 0], leftShoulder: [0, 0, 0.1], rightShoulder: [0, 0, -0.1] });
