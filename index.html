@@ -742,12 +742,13 @@ body.tabs.stage .dock{margin-bottom:0;padding-bottom:10px}
   function buildPath() {
     var el = $("les"); if (!el) return;
     var lv = TI.l || "A1", pz = TI.pz || [], k = Math.max(1, +TI.k || 1), tot = Math.max(pz.length, k);
+    if (pz.length === 2 && pz[1] < 0) { var p0 = pz[0], pn = -pz[1]; pz = []; for (var q = 0; q < pn; q++) pz.push(p0 + q); tot = Math.max(pz.length, k); }   // [boshlanish, -soni]
     var nxt = { A0: "A1", A1: "A2", A2: "B1", B1: "B2", B2: "C1", C1: "C2" }[lv] || "";
     var done = TI.f ? k : k - 1, free = !TI.vp, today = !!TI.st;
     var curLocked = free && today && !(TI.i && !TI.f);     // bepul o'quvchi bugungi darsni qilib bo'lgan: keyingisi ertaga
     var sk = +TI.sk || 0, pct = Math.round(100 * Math.min(done, tot) / Math.max(1, tot));
     var h = '<div class="lh"><div class="lv">' + lv + '<small>' + (EN ? "ENGLISH" : "RUSCHA") + '</small></div>' +
-      '<div class="li"><b>' + lv + (lv === "A0" ? " · Noldan" : lv === "A1" ? " · Boshlang'ich" : lv === "A2" ? " · O'rta-boshlang'ich" : "") + '</b>' +
+      '<div class="li"><b>' + lv + (" · " + ({ A0: "Noldan", A1: "Boshlang'ich", A2: "Elementar", B1: "O'rta", B2: "O'rtadan yuqori", C1: "Yuqori", C2: "Ona tilidek" }[lv] || "")) + '</b>' +
       '<span>' + (nxt ? nxt + " darajasigacha " + pct + "%" : pct + "%") + '</span><div class="pb"><i style="width:0"></i></div></div>' +
       '<div class="fire' + (sk ? "" : " off") + '">🔥' + sk + '</div></div><div class="path">';
     var X = [0, 56, 84, 56, 0, -56, -84, -56];
