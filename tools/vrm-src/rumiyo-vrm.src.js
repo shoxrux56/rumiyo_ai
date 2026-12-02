@@ -84,6 +84,12 @@ function makeFaceFx(vrm) {
   return { cheeks, tongue: tw, tg };
 }
 const fxEnv = (f) => (f ? Math.min(1, f.t / 0.15, Math.max(0, f.T - f.t) / 0.25) : 0);
+// harakat fayllari model turgan joydan olinadi (masalan, GitHub Pages: .../rumiyo3d/anim/...)
+function baseAnims(e) {
+  const u = (e && e.url) || "", b = e && e.base ? e.base : /^https?:\/\//.test(u) ? u.replace(/[?#].*$/, "").replace(/[^/]*$/, "") : "";
+  if (!b) return DEF_ANIMS;
+  const o = {}; for (const k in DEF_ANIMS) o[k] = DEF_ANIMS[k].replace(/^vrm\//, b); return o;
+}
 function setRot(o, x, y, z) { o.rotation.set(x, y, z); }
 function addRot(o, x, y, z) { o.rotation.x += x; o.rotation.y += y; o.rotation.z += z; }
 
@@ -115,19 +121,22 @@ function _y(i, e = {}) {
     a = new eo({
       canvas: n,
       alpha: !0,
-      antialias: !1,
-      powerPreference: "low-power",
+      antialias: !0,
+      powerPreference: "default",
     }),
-    l = [1, 0.8, 0.62],
+    l = [2, 1.5, 1, 0.8, 0.62],     // aniqlik: avval yuqori (telefon ekranida tiniq), sekin bo'lsa o'zi pasayadi
     c = 0;
   a.setPixelRatio(Math.min(window.devicePixelRatio || 1, l[0])),
     (a.outputColorSpace = vt);
   let u = new to(),
     h = new xt(24, 1, 0.1, 20),
-    d = new Ei(16777215, 1.5);
+    d = new Ei(16774642, 1.45);                       // asosiy yorug'lik: biroz iliq
   d.position.set(0.6, 1.2, 1.4), u.add(d);
-  let f = new Ei(16769736, 0.6);
-  f.position.set(-1, 0.4, 1), u.add(f), u.add(new po(16777215, 0.55));
+  let f = new Ei(15265535, 0.55);                   // yumshoq to'ldiruvchi: salqin
+  f.position.set(-1, 0.4, 1), u.add(f), u.add(new po(16777215, 0.5));
+  u.add(new THREE.HemisphereLight(14741503, 16764108, 0.35));   // osmon/yer: tabiiy rang
+  { const rim = new Ei(16777215, 0.9); rim.position.set(-0.4, 1.6, -1.6); u.add(rim);   // orqadan: soch va yelka chetida yorqin chiziq
+    const rim2 = new Ei(16766166, 0.5); rim2.position.set(0.9, 1.2, -1.2); u.add(rim2); }
   let _ = new nt();
   u.add(_);
   let v = null,
@@ -175,7 +184,7 @@ function _y(i, e = {}) {
   // ---------- VRMA (haqiqiy harakat yozuvlari) qatlami ----------
   let AN = {
     on: !1, mx: null, idle: [], cur: null, curName: "", busy: 0, idleT: 18,
-    clips: {}, vrma: {}, list: Object.assign({}, DEF_ANIMS, e.anims || {}), last: {},
+    clips: {}, vrma: {}, list: Object.assign({}, baseAnims(e), e.anims || {}), last: {},
   };
   const animLoader = new Eo();
   animLoader.register((Q) => new VRMAnimationLoaderPlugin(Q));
@@ -318,7 +327,7 @@ function _y(i, e = {}) {
                     ? [Ze.material]
                     : []
                 ).forEach((pt) => {
-                  pt.isMToonMaterial && pt.isOutline && (pt.visible = !1);
+                  pt.isMToonMaterial && pt.isOutline && (pt.visible = c < 2);   // anime chegara chizig'i: tiniq ko'rinish (sekin telefonda o'chadi)
                 }),
                   (Ze.frustumCulled = !1);
               });

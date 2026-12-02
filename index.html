@@ -18,8 +18,9 @@
   } catch (e) {}
 })();
 </script>
-<link rel="preload" href="vrm/rumiyo-vrm.js?v=12" as="script">
-<link rel="preload" href="vrm/ustoz-f1.vrm?v=3" as="fetch" crossorigin>
+<link rel="preconnect" href="https://shoxrux56.github.io" crossorigin>
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=13" as="script" crossorigin>
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/ustoz-f1.vrm?v=3" as="fetch" crossorigin>
 <style>
 :root{--bg:#fff7ee;--bg2:#ffe9d2;--surf:#ffffff;--line:#f0d9c0;--tx:#2a1a10;--mut:#8a6a52;--acc:#e8590c;--acc2:#ffb703;--me:#fde3c8;--ok:#2b8a3e}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1410;--bg2:#271b14;--surf:#2a1e17;--line:#4a3527;--tx:#f8ebdd;--mut:#b99a80;--acc:#ff8a3d;--acc2:#ffc233;--me:#4a3220;--ok:#69db7c}}
@@ -251,7 +252,9 @@ body.hs .av.ny .ny-lights,body.stage .av.ny .ny-lights{top:env(safe-area-inset-t
 </section>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="vrm/rumiyo-vrm.js?v=12"></script>
+<!-- 3D ustoz GitHub Pages'dan (server yuklanmaydi); u ochilmasa, Render'dagi nusxasi -->
+<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=13" crossorigin></script>
+<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=13"><\/script>'); }</script>
 <script>
 (function () {
   "use strict";
@@ -429,7 +432,7 @@ body.hs .av.ny .ny-lights,body.stage .av.ny .ny-lights{top:env(safe-area-inset-t
 
   // ---- avatar: 2D SVG ustoz; hissiyatga qarab yuzi o'zgaradi, og'zi ovozga mos ochiladi ----
   // 3D VRM avatar (WebGL); qurilmada WebGL yoki model yuklanmasa, 2D SVG avatarga o'tadi
-  var AV = { f1: { vrm: "vrm/ustoz-f1.vrm?v=3", s: "f" } };
+  var AV = { f1: { vrm: (window.RUMIYO_3D || "vrm/") + "ustoz-f1.vrm?v=3", s: "f" } };
   var CH = { friendly: { n: "Iliq", cls: "fr" }, angry: { n: "Qattiq", cls: "" } };
   var P = { a: "f1", c: "friendly" }, chosen = false, gender = "", lockLeft = 0, picking = false;
   try { var sp = JSON.parse(localStorage.getItem("rumiyo_pick") || "null"); if (sp && CH[sp.c]) { P = { a: "f1", c: sp.c }; chosen = true; } } catch (e) {}
