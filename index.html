@@ -357,6 +357,37 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
  body.app.stage #cap{max-height:30vh;font-size:12.5px;padding:9px 11px 7px;border-radius:14px}
  #lesarrow span{font-size:11px;padding:6px 9px}#lesarrow i{font-size:26px}
 }
+/* ======== SUHBAT EKRANI (yangi): gap tepada, ustoz o'rtada to'liq ko'rinadi, mikrofon pastda o'rtada ======== */
+body.app{--caph:118px;--dockh:112px}
+body.app.stage .dock .state{display:none!important}
+body.app.stage .av{inset:calc(var(--hdr) + var(--caph) + 14px) 0 calc(var(--tabh,0px) + var(--dockh)) 0!important}
+body.app.stage #cap{position:fixed!important;z-index:5!important;top:calc(var(--hdr) + 10px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));max-width:520px;margin:0 auto;max-height:var(--caph)}
+body.app.stage #cap-t{max-height:calc(var(--caph) - 26px);overflow-y:auto}
+body.app.stage #cap::after{content:"";position:absolute;left:50%;top:100%;margin-left:-8px;border:8px solid transparent;border-top-color:#fff}
+body.app.stage .capme{position:fixed!important;z-index:5!important;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(var(--tabh,0px) + var(--dockh) + 4px);max-width:70vw;margin:0}
+body.app.stage .dock{position:fixed!important;z-index:5!important;left:0;right:0;bottom:calc(var(--tabh,0px) + 6px);margin:0;padding:0}
+body.app.stage .dock #b-end{display:none}
+body.app.stage #b-mic.wait,body.app.hs #b-go.wait{background:linear-gradient(180deg,#b197fc,#7c3aed)!important;box-shadow:0 5px 0 #5b21b6,0 10px 22px rgba(124,58,237,.35)!important;opacity:1}
+body.app .orb.wait::before,body.app .orb.off::before{display:none}
+body.app .orb.off{background:linear-gradient(180deg,#c9c3d6,#9d96ad)!important;box-shadow:0 5px 0 #7d7690!important}
+body.app #b-mic .bars{display:none;gap:4px;align-items:center;height:40%}
+body.app #b-mic .bars i{display:block;width:5px;border-radius:3px;background:#fff;animation:mbar .9s ease-in-out infinite}
+body.app #b-mic .bars i:nth-child(1){height:45%;animation-delay:-.3s}body.app #b-mic .bars i:nth-child(2){height:100%}body.app #b-mic .bars i:nth-child(3){height:60%;animation-delay:-.6s}
+@keyframes mbar{50%{transform:scaleY(.35)}}
+body.app #b-mic.wait svg{display:none}body.app #b-mic.wait .bars{display:flex}
+body.app.stage #b-mic.rec{animation:none}
+body.app.stage #b-mic.rec::after{box-shadow:0 0 0 calc(var(--lv)*22px + 6px) rgba(88,204,2,.25)}
+body.app.stage #mstat{font-size:11.5px;padding:3px 10px;margin:0}
+body.app.stage #mstat i{width:8px;height:8px}
+#apphdr #b-end{width:40px;height:40px;border-radius:14px;background:#fff0f3;color:#e8467c;border:0;box-shadow:0 3px 0 #ffd0dc;font:900 18px/1 system-ui,sans-serif;text-decoration:none;padding:0;display:grid;place-items:center}
+body.app:not(.stage) #apphdr #b-end{display:none!important}
+@media (max-height:640px){
+ body.app{--caph:70px;--dockh:58px}
+ body.app.stage #cap{font-size:12px;padding:8px 10px 6px;border-radius:12px}
+ body.app.stage #cap .tag{font-size:10px;top:-9px;padding:1px 8px}
+ body.app.stage #mstat,body.app.stage .dock .state{display:none!important}
+ body.app.stage .capme{font-size:11px;padding:4px 10px}
+ #apphdr #b-end{width:30px;height:30px;border-radius:10px;font-size:14px}
 }
 </style>
 </head>
@@ -852,9 +883,15 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
     tt.querySelector("span").textContent = (EN ? "🇬🇧 " : "🇷🇺 ") + (TI.l ? TI.l + (TI.k ? " · " + TI.k + "-dars" : "") : (EN ? "Ingliz tili" : "Rus tili"));
     var hr = document.createElement("div"); hr.className = "hr";
     var chg = $("b-chg"); if (chg) hr.appendChild(chg);
-    var chip = document.querySelector("#s-chat .bar .chip"); if (chip) hr.appendChild(chip);
+    var chip = document.querySelector("#s-chat .bar .chip"); if (chip) { if (chip.firstChild && chip.firstChild.nodeType === 3) chip.firstChild.textContent = "⏱"; hr.appendChild(chip); }
+    var be = $("b-end"); if (be) { be.textContent = "✕"; be.title = "Suhbatni tugatish"; be.setAttribute("aria-label", "Suhbatni tugatish"); hr.appendChild(be); }
+    var mic = $("b-mic"); if (mic && !mic.querySelector(".bars")) { var bars = document.createElement("span"); bars.className = "bars"; bars.innerHTML = "<i></i><i></i><i></i>"; mic.appendChild(bars); }
     h.appendChild(st); h.appendChild(tt); h.appendChild(hr); document.body.appendChild(h);
     requestAnimationFrame(fitHello); setTimeout(fitHello, 400);
+    try {   // ustoz mikrofon panelining ustida tursin: panel balandligi o'zgarsa, joy ham o'zgaradi
+      var dk = document.querySelector("#s-chat .dock"), setDk = function () { if (dk && dk.offsetHeight) document.body.style.setProperty("--dockh", (dk.offsetHeight + 12) + "px"); };
+      if (dk && window.ResizeObserver) new ResizeObserver(setDk).observe(dk); setDk();
+    } catch (e) {}
     if (!st.innerHTML) { st.className = "warn"; st.innerHTML = "<b>🔥 0</b><span>darsni tugating, olov yonadi!</span>"; }
   }
   // ---- Talking Tom + Duolingo: pastda «Suhbat» va «Darslar», darslar yo'li faqat hozirgi daraja uchun ----
@@ -947,7 +984,7 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
     b.href = lessonUrl() || (botUrl.replace(/\?.*$/, "") + ((TI.h === 6 || TI.h === 8) ? "" : "?start=dars"));
     b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);z-index:30;white-space:nowrap;width:auto;padding:12px 22px;box-shadow:0 6px 24px rgba(0,0,0,.35);text-decoration:none";
     var toLes = $("tabs") && lessonUrl() && TI.h !== 3 && TI.h !== 7;
-    if (toLes) { b.textContent = "📚 Darslarga o'tish"; var tb = document.querySelector('#tabs [data-t=les]'); if (tb) tb.classList.add("call"); pointToLessons(); }
+    if (toLes) { var tb = document.querySelector('#tabs [data-t=les]'); if (tb) tb.classList.add("call"); pointToLessons(); return; }   // katta tugma yuzni yopmasin: pastdagi «Darslar» ko'rsatiladi
     b.addEventListener("click", function (e) {
       if (toLes) { e.preventDefault(); showTab("les"); return; }     // Rumiyo: «Darslar bo'limiga o't, tugat, men ko'rib o'tiraman»
       if (lessonUrl()) return;      // saytning o'zida: trenerga o'tadi
@@ -956,8 +993,8 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
     document.body.appendChild(b);
     function place() {      // tugma mikrofon tugmasining USTIDA turadi, uni yopmaydi
       try { var r = $("b-mic").getBoundingClientRect(), top = r.top, c = $("cap");
-        if (c && !c.hidden && c.offsetHeight) top = Math.min(top, c.getBoundingClientRect().top - 6);   // Rumiyoning gapi ustida turadi, uni yopmaydi
-        b.style.bottom = Math.max(110, Math.round(window.innerHeight - top + 12)) + "px"; } catch (e) { b.style.bottom = "300px"; }
+        if (c && !c.hidden && c.offsetHeight && !document.body.classList.contains("app")) top = Math.min(top, c.getBoundingClientRect().top - 6);   // eski ko'rinish: Rumiyoning gapi ustida
+        b.style.bottom = Math.max(document.body.classList.contains("app") ? 60 : 110, Math.round(window.innerHeight - top + 10)) + "px"; } catch (e) { b.style.bottom = "300px"; }
     }
     place(); window.addEventListener("resize", place); var pi = setInterval(function () { if (!b.parentNode) clearInterval(pi); else place(); }, 400);
   }
@@ -997,7 +1034,7 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
     var o = $("b-mic"); o.classList.toggle("rec", mode === "on"); o.classList.toggle("off", mode === "off"); o.classList.toggle("wait", mode === "wait");
     if (mode !== "on") o.style.setProperty("--lv", 0);
     ms.hidden = false; ms.className = mode === "idle" ? "off" : mode;
-    ms.lastChild.textContent = mode === "idle" ? "Mikrofon o'chiq: gapirish uchun tugmani bosing" : mode === "on" ? (live && live.ptt ? "MIKROFON YONIQ: gapiring, tugatgach yana bosing" : "MIKROFON YONIQ: gapiravering") : mode === "off" ? "MIKROFON O'CHIQ (bosib yoqing)" : "Ustoz gapiryapti: mikrofon yopiq, tugagach o'zi ochiladi";
+    ms.lastChild.textContent = mode === "idle" ? "Gapirish uchun bosing" : mode === "on" ? (live && live.ptt ? "Gapiring, tugatgach yana bosing" : "Eshityapman, gapiring 🎙") : mode === "off" ? "Mikrofon o'chiq: bosib yoqing" : "Rumiyo gapiryapti…";
   }
   function mkBubble(cls) { var d = document.createElement("div"); d.className = "m " + cls; $("log").appendChild(d); return d; }
   // Ehtirosli ustoz ovozi: iliq, past, yumshoq, sal "shirali" (kod orqali tembr o'zgartiriladi)
