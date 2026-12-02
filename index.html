@@ -112,8 +112,7 @@ body.stage .bar .chip{font-size:.78rem;padding:3px 9px}
 body.stage .cap{margin-top:2px;padding:12px 14px 8px;font-size:.98rem;margin-top:12px;max-height:22vh}
 body.stage #cap-t{max-height:calc(22vh - 22px);overflow-y:auto}
 body.stage .av{top:0!important}
-body.stage .av canvas{margin-top:15vh;height:85vh!important}
-body.stage .av .avimg{margin-top:15vh}
+body.stage .av .avimg{margin-top:12vh}
 body.stage .dock .state{font-size:.78rem;padding:2px 10px;margin:0}
 body.stage .av{position:fixed!important;inset:0;width:auto;height:auto;aspect-ratio:auto;margin:0;border-radius:0;box-shadow:none;z-index:0}
 body.stage .av.av-pop{animation:none}
@@ -195,6 +194,18 @@ body.hs .tapme{position:fixed;left:0;right:0;text-align:center;white-space:nowra
 @keyframes nys{to{transform:translateY(50%)}}
 body.hs .av.ny .ny-lights,body.stage .av.ny .ny-lights{top:env(safe-area-inset-top,0px)}
 @media (prefers-reduced-motion:reduce){.av.ny .ny-snow,.av.ny .ny-lights{animation:none}}
+/* ---- suhbat ekrani: ustoz ochiq qoladi, gap va tugmalar pastda, ixcham ---- */
+body.stage .log:not(.hist){flex:0 0 0;min-height:0;padding:0;overflow:hidden}
+body.stage #cap{margin-top:auto;padding:10px 12px 8px;font-size:.92rem;max-height:20vh;border-width:1.5px;background:rgba(255,255,255,.9)}
+body.stage #cap-t{max-height:calc(20vh - 20px)}
+body.stage #cap .tag{font-size:.7rem;top:-11px;padding:1px 10px}
+body.stage .capme{font-size:.75rem;padding:2px 10px}
+body.stage .dock{gap:4px;padding-top:12px}
+body.stage #mstat{font-size:.72rem;padding:3px 10px;margin:0;font-weight:600}
+body.stage #mstat i{width:8px;height:8px}
+body.stage .dock .state{font-size:.72rem}
+body.stage #b-mic{width:64px;height:64px}
+@media (max-height:560px){body.stage #cap{max-height:16vh;font-size:.85rem}body.stage #cap-t{max-height:calc(16vh - 18px)}body.stage #b-mic{width:54px;height:54px}body.stage .dock .state{display:none}}
 </style>
 </head>
 <body>
@@ -585,7 +596,7 @@ body.hs .av.ny .ny-lights,body.stage .av.ny .ny-lights{top:env(safe-area-inset-t
   var CAPC = { friendly: "#2f8fe0", fiery: "#e0457b", sweet: "#ec6fb0", angry: "#e8590c" };
   function stageOn() { return document.body.classList.contains("stage"); }
   function applyView(screen) {
-    var chat = screen === "s-chat", v = chat ? (viewMode === "stage" ? "bust" : "body") : (screen === "s-hello" ? "body" : "face");
+    var chat = screen === "s-chat", v = chat ? "body" : (screen === "s-hello" ? "body" : "face");
     var ok = avC.view(v);
     $("av").classList.toggle("body", ok && v === "body" && screen !== "s-hello");
     document.body.classList.toggle("stage", chat && viewMode === "stage");
@@ -664,7 +675,9 @@ body.hs .av.ny .ny-lights,body.stage .av.ny .ny-lights{top:env(safe-area-inset-t
     });
     document.body.appendChild(b);
     function place() {      // tugma mikrofon tugmasining USTIDA turadi, uni yopmaydi
-      try { var r = $("b-mic").getBoundingClientRect(); b.style.bottom = Math.max(120, Math.round(window.innerHeight - r.top + 30)) + "px"; } catch (e) { b.style.bottom = "300px"; }
+      try { var r = $("b-mic").getBoundingClientRect(), top = r.top, c = $("cap");
+        if (c && !c.hidden && c.offsetHeight) top = Math.min(top, c.getBoundingClientRect().top - 6);   // Rumiyoning gapi ustida turadi, uni yopmaydi
+        b.style.bottom = Math.max(110, Math.round(window.innerHeight - top + 12)) + "px"; } catch (e) { b.style.bottom = "300px"; }
     }
     place(); window.addEventListener("resize", place); var pi = setInterval(function () { if (!b.parentNode) clearInterval(pi); else place(); }, 400);
   }
