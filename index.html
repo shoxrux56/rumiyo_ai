@@ -19,7 +19,7 @@
 })();
 </script>
 <link rel="preconnect" href="https://shoxrux56.github.io" crossorigin>
-<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=20" as="script" crossorigin>
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=21" as="script" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/ustoz-f1.vrm.gz?v=3" as="fetch" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/bg-room.webp" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -447,8 +447,8 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
 
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="try{Telegram.WebApp.ready();Telegram.WebApp.expand()}catch(e){}"></script>
 <!-- 3D ustoz GitHub Pages'dan (server yuklanmaydi); u ochilmasa, Render'dagi nusxasi -->
-<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=20" crossorigin></script>
-<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=20"><\/script>'); }</script>
+<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=21" crossorigin></script>
+<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=21"><\/script>'); }</script>
 <script>
 (function () {
   "use strict";
@@ -818,13 +818,16 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
   try { new MutationObserver(syncCap).observe($("log"), { childList: true, subtree: true, characterData: true }); } catch (e) {}
   // gap mazmuniga qarab ustoz harakati: salom/xayr -> qo'l silkitadi, savol -> boshini egadi, maqtov -> bosh irg'aydi, "voy" -> hayratlanadi
   var lastReact = 0;
+  var recentG = [];
   function reactFrom(t) {
     var now = Date.now(); if (!t || now - lastReact < 2200) return;
-    var A = "['\u2018\u2019`]?", pick = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+    var A = "['\u2018\u2019`]?", pick = function (a) {     // bir xil harakat ketma-ket takrorlanmasin: oxirgi 3 tasidan boshqasini tanlaydi
+      var f = a.filter(function (x) { return recentG.indexOf(x) < 0; }); if (!f.length) f = a;
+      var x = f[Math.floor(Math.random() * f.length)]; recentG.push(x); if (recentG.length > 3) recentG.shift(); return x; };
     var n = /xayr|ko['\u2018\u2019`]?rishguncha|до свидания|пока\b|goodbye|bye\b/i.test(t) ? pick(["bow", "wave1", "salute"])
       : /\b(salom|assalom|privet|hello)\b|привет|здравствуй/i.test(t) ? pick(["wave", "wave1", "hello2"])
-      : new RegExp("tabrik|g" + A + "alaba|yutdingiz|bayram|yangi yil|поздравля|ура\\b|hooray", "i").test(t) ? pick(["cheer", "victory", "spin", "clap"])
-      : new RegExp("\\b(barakalla|zo" + A + "r|molodets|qoyil|ofarin|ajoyib|super)\\b|молодец|отлично|great|excellent", "i").test(t) ? pick(["clap", "vsign", "cheer", "thanks", "nod"])
+      : new RegExp("tabrik|g" + A + "alaba|yutdingiz|bayram|yangi yil|поздравля|ура\\b|hooray", "i").test(t) ? pick(["cheer", "victory", "spin", "clap", "clap2", "dance"])
+      : new RegExp("\\b(barakalla|zo" + A + "r|molodets|qoyil|ofarin|ajoyib|super)\\b|молодец|отлично|great|excellent", "i").test(t) ? pick(["clap", "clap2", "clap3", "vsign", "cheer", "thanks", "victory", "showoff", "wink", "nod"])
       : new RegExp("\\b(to" + A + "g" + A + "ri|aynan|ha+,?\\s|xuddi shunday)\\b|правильно|верно|\\bright\\b", "i").test(t) ? pick(["yes", "nod"])
       : new RegExp("noto" + A + "g" + A + "ri|\\b(yo" + A + "q+|xato)\\b|неправильно|\\bнет\\b|wrong", "i").test(t) ? pick(["no", "facepalm"])
       : new RegExp("bilmadim|bilmayman|kim biladi|qiziq-?ku|не знаю", "i").test(t) ? "shrug"

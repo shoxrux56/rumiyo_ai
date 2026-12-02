@@ -26,6 +26,13 @@ const SYN = {
   clap: () => { const op = { leftUpperArm: [0, 0.95, -1.05], rightUpperArm: [0, -0.95, 1.05], leftLowerArm: [0, 1.25, 0], rightLowerArm: [0, -1.25, 0] },
     cl = { leftUpperArm: [0, 1.2, -1.0], rightUpperArm: [0, -1.2, 1.0], leftLowerArm: [0, 1.45, 0], rightLowerArm: [0, -1.45, 0] };
     return [[0, {}], [0.35, op], ...rep(5, (k) => [[0.5 + k * 0.36, cl], [0.68 + k * 0.36, op]]), [2.6, {}]]; },
+  // chapakning boshqa turlari (har safar bir xil bo'lmasin)
+  clap2: () => { const op = { leftUpperArm: [0, 1.0, -0.62], rightUpperArm: [0, -1.0, 0.62], leftLowerArm: [0, 1.85, 0], rightLowerArm: [0, -1.85, 0], head: [0.06, 0, 0.1], spine: [0.04, 0, 0] },
+    cl = Object.assign({}, op, { leftUpperArm: [0, 1.22, -0.58], rightUpperArm: [0, -1.22, 0.58], leftLowerArm: [0, 2.0, 0], rightLowerArm: [0, -2.0, 0], spine: [-0.02, 0, 0] });
+    return [[0, {}], [0.3, op], ...rep(4, (k) => [[0.42 + k * 0.26, cl], [0.55 + k * 0.26, op]]), [1.9, op], [2.3, {}]]; },
+  clap3: () => { const op = { leftUpperArm: [0, 0.8, -1.15], rightUpperArm: [0, -0.8, 1.15], leftLowerArm: [0, 1.1, 0], rightLowerArm: [0, -1.1, 0], head: [-0.1, 0, -0.12] },
+    cl = Object.assign({}, op, { leftUpperArm: [0, 1.02, -1.12], rightUpperArm: [0, -1.02, 1.12], leftLowerArm: [0, 1.25, 0], rightLowerArm: [0, -1.25, 0], head: [-0.16, 0, -0.12] });
+    return [[0, {}], [0.4, op], ...rep(4, (k) => [[0.6 + k * 0.45, cl], [0.8 + k * 0.45, op]]), [2.6, {}]]; },
   think: () => { const p = { rightUpperArm: [0, -0.75, 1.15], rightLowerArm: [0, -2.35, 0], leftUpperArm: [0, 0.75, -1.2], leftLowerArm: [0, 1.5, 0], head: [-0.12, 0.12, 0.14], neck: [-0.05, 0.05, 0.04] };
     return [[0, {}], [0.5, p], [1.4, Object.assign({}, p, { head: [-0.16, 0.2, 0.18] })], [2.6, p], [3.1, {}]]; },
   shrug: () => { const p = { leftUpperArm: [0, 0.35, -0.85], rightUpperArm: [0, -0.35, 0.85], leftLowerArm: [0, 1.3, 0], rightLowerArm: [0, -1.3, 0], leftShoulder: [0, 0, 0.18], rightShoulder: [0, 0, -0.18], head: [0, 0, 0.16] };
