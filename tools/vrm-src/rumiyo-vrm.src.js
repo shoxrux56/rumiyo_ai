@@ -8,7 +8,7 @@ const eo = THREE.WebGLRenderer, to = THREE.Scene, xt = THREE.PerspectiveCamera, 
   nt = THREE.Object3D, b = THREE.Vector3, Ht = THREE.Box3, at = THREE.MathUtils, vt = THREE.SRGBColorSpace,
   Eo = GLTFLoader, Nd = VRMLoaderPlugin, nn = VRMUtils;
 const Zt = (i, e, t) => Math.max(e, Math.min(t, i));
-const vs = {idle:{angry:0,happy:0,sad:0,relaxed:.35,surprised:0,shake:0,bob:.1,flush:0,head:0},speak:{angry:.28,happy:0,sad:0,relaxed:0,surprised:0,shake:.1,bob:.3,flush:.12,head:0},angry:{angry:1,happy:0,sad:0,relaxed:0,surprised:0,shake:1,bob:.2,flush:1,head:.05},laugh:{angry:0,happy:1,sad:0,relaxed:0,surprised:0,shake:0,bob:1,flush:.2,head:-.05},cry:{angry:0,happy:0,sad:1,relaxed:0,surprised:0,shake:.15,bob:.2,flush:.1,head:.18},happy:{angry:0,happy:.85,sad:0,relaxed:.3,surprised:0,shake:0,bob:.6,flush:.1,head:-.04},warm:{angry:0,happy:.45,sad:0,relaxed:.4,surprised:0,shake:0,bob:.35,flush:0,head:-.02}};
+const vs = {idle:{angry:0,happy:0,sad:0,relaxed:.35,surprised:0,shake:0,bob:.1,flush:0,head:0},speak:{angry:0,happy:.22,sad:0,relaxed:.18,surprised:0,shake:0,bob:.25,flush:.08,head:0},angry:{angry:1,happy:0,sad:0,relaxed:0,surprised:0,shake:1,bob:.2,flush:1,head:.05},laugh:{angry:0,happy:1,sad:0,relaxed:0,surprised:0,shake:0,bob:1,flush:.2,head:-.05},cry:{angry:0,happy:0,sad:1,relaxed:0,surprised:0,shake:.15,bob:.2,flush:.1,head:.18},happy:{angry:0,happy:.85,sad:0,relaxed:.3,surprised:0,shake:0,bob:.6,flush:.1,head:-.04},warm:{angry:0,happy:.45,sad:0,relaxed:.4,surprised:0,shake:0,bob:.35,flush:0,head:-.02}};
 const gy = ["angry", "happy", "sad", "relaxed", "surprised"];
 const DEF_ANIMS = { idle: "vrm/anim/idle.vrma?v=1", idle2: "vrm/anim/idle2.vrma?v=1", greet: "vrm/anim/greet.vrma?v=1",
   pose: "vrm/anim/pose.vrma?v=2", vsign: "vrm/anim/vsign.vrma?v=2", bow: "vrm/anim/bow.vrma?v=2" };
@@ -113,6 +113,18 @@ function baseAnims(e) {
   const u = (e && e.url) || "", b = e && e.base ? e.base : /^https?:\/\//.test(u) ? u.replace(/[?#].*$/, "").replace(/[^/]*$/, "") : "";
   if (!b) return DEF_ANIMS;
   const o = {}; for (const k in DEF_ANIMS) o[k] = DEF_ANIMS[k].replace(/^vrm\//, b); return o;
+}
+// harakat amplitudasini kamaytiradi: har kadrdagi burilishni trekning o'rtacha holatiga k darajada yaqinlashtiradi (k=0.42 -> 42% harakat qoladi)
+function calmClip(clip, k) {
+  const q = new THREE.Quaternion(), m = new THREE.Quaternion();
+  for (const t of clip.tracks) {
+    if (!/\.quaternion$/.test(t.name)) continue;
+    const v = t.values, n = v.length / 4; if (n < 2) continue;
+    let x = 0, y = 0, z = 0, w = 0;
+    for (let i = 0; i < n; i++) { const s = v[i * 4 + 3] * v[3] + v[i * 4] * v[0] + v[i * 4 + 1] * v[1] + v[i * 4 + 2] * v[2] < 0 ? -1 : 1; x += s * v[i * 4]; y += s * v[i * 4 + 1]; z += s * v[i * 4 + 2]; w += s * v[i * 4 + 3]; }
+    m.set(x, y, z, w).normalize();
+    for (let i = 0; i < n; i++) { q.fromArray(v, i * 4); m.clone().slerp(q, k).toArray(v, i * 4); }
+  }
 }
 function dirOf(u) { return String(u).replace(/[?#].*$/, "").replace(/[^/]*$/, ""); }
 // .vrm/.vrma faylining .gz nusxasini olib, brauzerning o'zida ochadi. Bo'lmasa null (oddiy fayl yuklanadi)
@@ -251,6 +263,7 @@ function _y(i, e = {}) {
         const clip = createVRMAnimationClip(va, v);
         // ifoda (yuz) va qarash treklari olib tashlanadi: yuz, og'iz va ko'zni o'zimiz boshqaramiz
         clip.tracks = clip.tracks.filter((t) => !/expression|lookAt/i.test(t.name) && !/\.position$/.test(t.name));   // joyidan siljimaydi, sakramaydi
+        if (name === "talk") calmClip(clip, 0.42);     // gapirish yozuvi juda keng: qo'llar keng siltanib, tana yon tomonga og'ardi — muloyim qilamiz
         const act = AN.mx.clipAction(clip);
         AN.clips[name] = { vrm: v, act };
         return act;
