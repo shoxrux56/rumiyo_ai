@@ -41,6 +41,14 @@ const SYN = {
         [k * 0.9 + 0.45, { hips: [0, 0, 0], spine: [0.05, 0, 0], head: [-0.05, 0, 0], leftUpperArm: [0, 0.3, -0.3], rightUpperArm: [0, -0.3, 0.3], leftLowerArm: [0, 1.2, 0], rightLowerArm: [0, -1.2, 0] }]]; }).concat([[3.8, {}]]),
   wave1: () => { const up = { rightUpperArm: [0, -0.25, -0.75], rightLowerArm: [0, -0.35, 0.35] }, up2 = { rightUpperArm: [0, -0.25, -0.75], rightLowerArm: [0, -0.35, -0.35] };
     return [[0, {}], [0.35, up], ...rep(3, (k) => [[0.55 + k * 0.4, up2], [0.75 + k * 0.4, up]]), [2.0, up], [2.4, {}]]; },
+  // yig'lash: ikki qo'l bilan ko'zini artadi, boshi egilgan, yelkalari hiqillab silkinadi
+  cry: () => { const p = { leftUpperArm: [0, 0.5, -0.12], rightUpperArm: [0, -0.5, 0.12], leftLowerArm: [0, 2.55, 0], rightLowerArm: [0, -2.55, 0], head: [-0.22, 0, 0], neck: [-0.08, 0, 0], spine: [-0.05, 0, 0] };
+    const q = Object.assign({}, p, { head: [-0.3, 0, 0.04], spine: [-0.1, 0, 0], leftShoulder: [0, 0, 0.1], rightShoulder: [0, 0, -0.1] });
+    return [[0, {}], [0.45, p], ...rep(5, (k) => [[0.75 + k * 0.42, q], [0.96 + k * 0.42, p]]), [3.0, p], [3.5, {}]]; },
+  // qah-qah kulish: orqaga tashlanadi, bir qo'li qornida, ikkinchisi og'zida, yelkalari silkinadi
+  laughb: () => { const p = { rightUpperArm: [0.2, -0.55, 1.0], rightLowerArm: [0, -1.75, 0], leftUpperArm: [0, 0.72, -0.85], leftLowerArm: [0, 2.25, 0], head: [0.2, 0, 0.06], spine: [0.08, 0, 0] };
+    const q = Object.assign({}, p, { head: [0.08, 0, 0.1], spine: [-0.02, 0, 0], leftShoulder: [0, 0, 0.08], rightShoulder: [0, 0, -0.08] });
+    return [[0, {}], [0.35, p], ...rep(5, (k) => [[0.55 + k * 0.3, q], [0.7 + k * 0.3, p]]), [2.3, p], [2.8, {}]]; },
   point: () => { const p = { rightUpperArm: [0, -1.2, 0.35], rightLowerArm: [0, -0.15, 0], head: [-0.05, 0, 0] };
     return [[0, {}], [0.35, p], [1.6, p], [2.0, {}]]; },
 };
@@ -60,7 +68,14 @@ function synClip(name, vrm, I) {
 }
 
 // ---------- Yuz ifodalari: ko'z qisish, til chiqarish, uyalib qizarish, hayratda ko'zni katta ochish ----------
-const FACE_OFF = { mouth: [0, -0.002, 0.1], cheekL: [0.032, 0.033, 0.094], cheekR: [-0.032, 0.033, 0.094] };
+const FACE_OFF = { mouth: [0, -0.002, 0.1], cheekL: [0.032, 0.033, 0.094], cheekR: [-0.032, 0.033, 0.094], tearL: [0.037, 0.044, 0.094], tearR: [-0.037, 0.044, 0.094] };
+function tearTex() {
+  const c = document.createElement("canvas"); c.width = 32; c.height = 48; const x = c.getContext("2d");
+  const gr = x.createLinearGradient(0, 0, 0, 48); gr.addColorStop(0, "rgba(150,210,255,.2)"); gr.addColorStop(1, "rgba(120,195,255,.95)");
+  x.fillStyle = gr; x.beginPath(); x.moveTo(16, 2); x.bezierCurveTo(22, 20, 28, 28, 28, 35); x.arc(16, 35, 12, 0, Math.PI); x.bezierCurveTo(4, 28, 10, 20, 16, 2); x.fill();
+  x.fillStyle = "rgba(255,255,255,.85)"; x.beginPath(); x.arc(12, 33, 3.5, 0, 7); x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function cheekTex() {
   const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
   const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, "rgba(255,80,110,.95)"); gr.addColorStop(0.55, "rgba(255,105,130,.55)"); gr.addColorStop(1, "rgba(255,120,140,0)");
@@ -81,7 +96,12 @@ function makeFaceFx(vrm) {
   });
   const tg = new THREE.Mesh(new THREE.SphereGeometry(0.013, 16, 10), new THREE.MeshStandardMaterial({ color: 0xff5f7e, roughness: 0.45 }));
   tg.scale.set(1, 0.42, 1.25); const tw = new THREE.Group(); tw.add(tg); put(tw, FACE_OFF.mouth); tw.visible = !1;
-  return { cheeks, tongue: tw, tg };
+  const tt = tearTex();
+  const tears = ["tearL", "tearR"].map((k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.009, 0.0135), new THREE.MeshBasicMaterial({ map: tt, transparent: !0, opacity: 0, depthWrite: !1 }));
+    m.renderOrder = 6; put(m, FACE_OFF[k]); m.userData.y0 = m.position.clone(); m.visible = !1; return m;
+  });
+  return { cheeks, tongue: tw, tg, tears };
 }
 const fxEnv = (f) => (f ? Math.min(1, f.t / 0.15, Math.max(0, f.T - f.t) / 0.25) : 0);
 // harakat fayllari model turgan joydan olinadi (masalan, GitHub Pages: .../rumiyo3d/anim/...)
@@ -648,7 +668,7 @@ function _y(i, e = {}) {
             Math.random() < 0.22 ? 0.28 : 1.6 + Math.random() * 3.8)));
     let We = g.blink > 0 ? (g.blink < 1 ? g.blink : 2 - g.blink) : 0;
     U.setValue("blink", S.happy > 0.7 ? 0.6 : We);
-    for (const k of ["wink", "tongue", "blush", "wow", "xd"]) if (FX[k]) { FX[k].t += ae; if (FX[k].t >= FX[k].T) FX[k] = null; }
+    for (const k of ["wink", "tongue", "blush", "wow", "xd", "tears"]) if (FX[k]) { FX[k].t += ae; if (FX[k].t >= FX[k].T) FX[k] = null; }
     {
       const ew = fxEnv(FX.wink), et = fxEnv(FX.tongue), eb = fxEnv(FX.blush), eo = fxEnv(FX.wow), ex = fxEnv(FX.xd);
       if (ew > 0) { U.setValue("blink", 0); U.setValue(I < 0 ? "blinkLeft" : "blinkRight", ew); U.setValue("happy", Math.max(S.happy, 0.45 * ew)); }
@@ -661,6 +681,13 @@ function _y(i, e = {}) {
       if (FX.o) {
         FX.o.tongue.visible = et > 0.01; FX.o.tg.position.set(0, -0.009 * et, 0.024 * et); FX.o.tg.scale.set(et, 0.45 * et, 1.5 * et);
         FX.o.cheeks.forEach((c) => { c.visible = eb > 0.01; c.material.opacity = eb; });
+        const er = fxEnv(FX.tears), tp = FX.tears ? FX.tears.t : 0;
+        FX.o.tears.forEach((m, k) => {   // ko'z yoshi: ko'z ostidan yonoq bo'ylab oqib tushadi, qayta-qayta
+          m.visible = er > 0.01; if (!m.visible) return;
+          const ph = ((tp + k * 0.45) % 1.1) / 1.1; m.material.opacity = er * Math.min(1, ph * 6, (1 - ph) * 4);
+          m.position.copy(m.userData.y0); m.position.y -= 0.03 * ph * ph;   // pastga tezlashib tushadi (bosh suyagi koordinatasida, taxminan)
+        });
+        if (er > 0) { U.setValue("sad", Math.max(S.sad || 0, 0.9 * er)); U.setValue("happy", 0); }
       }
       if (eb > 0) U.setValue("relaxed", Math.max(S.relaxed || 0, 0.5 * eb));
     }
@@ -815,6 +842,8 @@ function _y(i, e = {}) {
         g.friendly = !!O;
       },
       react(O) {
+        if (O === "cry") { FX.tears = { t: 0, T: 3.6 }; playOnce("cry", !0); return; }
+        if (O === "laughb") { playOnce("laughb", !0) || (g.nod = 1); return; }
         if (["wink", "tongue", "blush", "wow", "xd"].indexOf(O) >= 0) { FX[O] = { t: 0, T: { wink: 0.9, tongue: 1.6, blush: 2.8, wow: 1.6, xd: 1.4 }[O] }; O === "blush" && (g.lookT.y = -0.25); return; }
         O === "wave"
           ? (playOnce(Math.random() < 0.5 ? "greet" : "hello2") || playOnce("greet") || (g.wave = 1.8))

@@ -19,7 +19,7 @@
 })();
 </script>
 <link rel="preconnect" href="https://shoxrux56.github.io" crossorigin>
-<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=14" as="script" crossorigin>
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=15" as="script" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/ustoz-f1.vrm?v=3" as="fetch" crossorigin>
 <style>
 :root{--bg:#fff7ee;--bg2:#ffe9d2;--surf:#ffffff;--line:#f0d9c0;--tx:#2a1a10;--mut:#8a6a52;--acc:#e8590c;--acc2:#ffb703;--me:#fde3c8;--ok:#2b8a3e}
@@ -264,8 +264,8 @@ body.stage #b-mic{width:64px;height:64px}
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <!-- 3D ustoz GitHub Pages'dan (server yuklanmaydi); u ochilmasa, Render'dagi nusxasi -->
-<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=14" crossorigin></script>
-<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=14"><\/script>'); }</script>
+<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=15" crossorigin></script>
+<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=15"><\/script>'); }</script>
 <script>
 (function () {
   "use strict";
@@ -637,7 +637,9 @@ body.stage #b-mic{width:64px;height:64px}
       : new RegExp("rahmat|tashakkur|спасибо|thank", "i").test(t) ? pick(["thanks", "bow"])
       : new RegExp("raqs|o" + A + "yna|танц|dance", "i").test(t) ? pick(["dance", "spin"])
       : new RegExp("yaxshi ko" + A + "raman|sevaman|jonim|azizim|shirin|uyal", "i").test(t) ? pick(["blush", "cheeks", "blush", "shoot"])
-      : new RegExp("hazil|haha|hihi|xixi|kuldi|ayyor|\\bmayli\\b|шучу|joking", "i").test(t) ? pick(["wink", "tongue", "wink"])
+      : new RegExp("yig" + A + "la|hiq-?hiq|ho" + A + "ng-?ho" + A + "ng|ko" + A + "z yosh|xafa bo" + A + "ldim|achinarli|плачу", "i").test(t) ? "cry"
+      : /\b(ha-?ha|haha+|ahaha|xa-?xa|xaxa|hih-?hih|hi-?hi|qah-?qah)\b|kulib yubor|kulgim/i.test(t) ? pick(["laughb", "laughb", "tongue"])
+      : new RegExp("hazil|hihi|xixi|kuldi|ayyor|\\bmayli\\b|шучу|joking", "i").test(t) ? pick(["wink", "tongue", "wink"])
       : new RegExp("\\b(uf+|eh+|attang|voy-?bo" + A + "|ой-ой)\\b", "i").test(t) ? pick(["xd", "facepalm"])
       : new RegExp("mana bu|qarang|e" + A + "tibor|смотри|look", "i").test(t) ? pick(["point", "showoff", "reach"])
       : new RegExp("mashq|sport|turing|o" + A + "rningizdan", "i").test(t) ? "squat"
@@ -658,6 +660,7 @@ body.stage #b-mic{width:64px;height:64px}
     if (n === "angry_start") n = "angry";
     if (soft()) { if (n === "speak") n = "warm"; else if (n === "angry") n = "happy"; }
     if (n === avCur) return; avCur = n;
+    if (n === "laugh" || n === "cry") { var now = Date.now(); if (now - lastReact > 2200) { lastReact = now; avC.react(n === "cry" ? "cry" : "laughb"); } }   // kulsa qah-qah, yig'lasa ko'z yoshi bilan
     avC.set(n); avC.talking(n !== "idle");
     document.body.classList.toggle("angry", n === "angry" && !soft());
   }
