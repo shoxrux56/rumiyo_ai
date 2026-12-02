@@ -7,3 +7,4 @@ keys.json
 *.db-shm
 *.db-wal
 clips/*.wav
+vrm/**/*.gz

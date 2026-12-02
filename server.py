@@ -2707,7 +2707,8 @@ def add_routes(app, prefix=""):
     app.router.add_get(p + "/", page)
     vrmdir = os.path.join(HERE, "vrm")
     if os.path.isdir(vrmdir):
-        app.router.add_static(p + "/vrm", vrmdir)         # 3D avatar: rumiyo-vrm.js va rumiyo.vrm
+        gzip_assets(vrmdir)
+        app.router.add_static(p + "/vrm", vrmdir)         # 3D avatar: rumiyo-vrm.js va rumiyo.vrm (siqilgan .gz nusxasi bo'lsa, shu yuboriladi)
     clipdir = os.path.join(HERE, "clips")
     os.makedirs(clipdir, exist_ok=True)
     app.router.add_get(p + "/clips/manifest.json", clips_manifest_view)
@@ -2717,6 +2718,33 @@ def add_routes(app, prefix=""):
         async def to_slash(request):
             raise web.HTTPFound(p + "/" + ("?" + request.query_string if request.query_string else ""))
         app.router.add_get(p, to_slash)
+
+
+
+def gzip_assets(root):
+    """3D ustoz fayllarining siqilgan (.gz) nusxasini bir marta tayyorlaydi: telefonga ~2 baravar kam yuklanadi, server trafigi ham kamayadi.
+    aiohttp brauzer gzip qabul qilsa, .gz faylni o'zi yuboradi."""
+    import gzip
+    n = 0
+    for d, _, fs in os.walk(root):
+        for f in fs:
+            if not f.endswith((".vrm", ".vrma", ".js", ".glb")):
+                continue
+            src = os.path.join(d, f)
+            dst = src + ".gz"
+            try:
+                if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+                    continue
+                with open(src, "rb") as a:
+                    data = gzip.compress(a.read(), 9, mtime=0)
+                with open(dst + ".tmp", "wb") as b:
+                    b.write(data)
+                os.replace(dst + ".tmp", dst)
+                n += 1
+            except OSError as e:
+                print("gzip:", f, e)
+    if n:
+        print("3D fayllar siqildi:", n)
 
 
 def make_app():
