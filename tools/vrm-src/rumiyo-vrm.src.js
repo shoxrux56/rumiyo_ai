@@ -11,7 +11,11 @@ const Zt = (i, e, t) => Math.max(e, Math.min(t, i));
 const vs = {idle:{angry:0,happy:0,sad:0,relaxed:.35,surprised:0,shake:0,bob:.1,flush:0,head:0},speak:{angry:.28,happy:0,sad:0,relaxed:0,surprised:0,shake:.1,bob:.3,flush:.12,head:0},angry:{angry:1,happy:0,sad:0,relaxed:0,surprised:0,shake:1,bob:.2,flush:1,head:.05},laugh:{angry:0,happy:1,sad:0,relaxed:0,surprised:0,shake:0,bob:1,flush:.2,head:-.05},cry:{angry:0,happy:0,sad:1,relaxed:0,surprised:0,shake:.15,bob:.2,flush:.1,head:.18},happy:{angry:0,happy:.85,sad:0,relaxed:.3,surprised:0,shake:0,bob:.6,flush:.1,head:-.04},warm:{angry:0,happy:.45,sad:0,relaxed:.4,surprised:0,shake:0,bob:.35,flush:0,head:-.02}};
 const gy = ["angry", "happy", "sad", "relaxed", "surprised"];
 const DEF_ANIMS = { idle: "vrm/anim/idle.vrma?v=1", idle2: "vrm/anim/idle2.vrma?v=1", greet: "vrm/anim/greet.vrma?v=1",
-  pose: "vrm/anim/pose.vrma?v=1", vsign: "vrm/anim/vsign.vrma?v=1", bow: "vrm/anim/bow.vrma?v=1" };
+  pose: "vrm/anim/pose.vrma?v=2", vsign: "vrm/anim/vsign.vrma?v=2", bow: "vrm/anim/bow.vrma?v=2" };
+// Talking Tom uslubidagi qo'shimcha harakatlar (Mixamo/VRoid yozuvlari, siqilgan)
+for (const k of ["idle3", "talk", "cheer", "victory", "thanks", "salute", "hello2", "lookaway", "dismiss", "crazy", "handup", "reach"])
+  DEF_ANIMS[k] = "vrm/anim/" + k + ".vrma?v=1";
+for (const k of ["idle", "idle2", "greet"]) DEF_ANIMS[k] = DEF_ANIMS[k].replace("?v=1", "?v=2");
 const ANIM_SKIP = { greet: 2.3 };
 function setRot(o, x, y, z) { o.rotation.set(x, y, z); }
 function addRot(o, x, y, z) { o.rotation.x += x; o.rotation.y += y; o.rotation.z += z; }
@@ -137,26 +141,33 @@ function _y(i, e = {}) {
   function playIdle(name) {
     clipOf(name).then((act) => {
       if (!act) return;
+      AN.base = act; AN.baseName = name;
+      if (AN.busy > 0 && AN.on) return;            // imo-ishora tugagach shu holatga qaytadi
       act.reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1).play();
       if (AN.cur && AN.cur !== act) AN.cur.crossFadeTo(act, 0.8, !1);
       AN.cur = act; AN.curName = name; AN.on = !0;
     });
   }
-  function playOnce(name) {
-    if (!AN.on || AN.busy > 0) return !1;
+  function playOnce(name, force) {
+    if (!AN.on || (AN.busy > 0 && !force)) return !1;
     const now = performance.now();
-    if (AN.last[name] && now - AN.last[name] < 8000) return !1;
+    if (!force && AN.last[name] && now - AN.last[name] < 8000) return !1;
+    if (force && AN.busy > 0 && AN.gest) { try { AN.gest.fadeOut(0.25); } catch {} }
     AN.last[name] = now;
     clipOf(name).then((act) => {
       if (!act || !AN.cur) return;
-      const back = AN.cur, backName = AN.curName;
+      const back = AN.base || AN.cur, backName = AN.baseName || AN.curName;
+      AN.gest = act; const tok = (AN.gtok = (AN.gtok || 0) + 1);
+      if (AN.base === act) return;
       act.reset().setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = !0; act.setEffectiveWeight(1).play();
       act.time = ANIM_SKIP[name] || 0;      // ba'zi yozuvlar cho'kkalab boshlanadi: o'sha qismini o'tkazib yuboramiz
-      back.crossFadeTo(act, 0.35, !1);
+      (AN.cur || back).crossFadeTo(act, 0.35, !1);
       AN.busy = act.getClip().duration - (ANIM_SKIP[name] || 0);
+      AN.cur = act;
       setTimeout(() => {
-        if (!AN.mx) return;
-        back.reset().play(); act.crossFadeTo(back, 0.5, !1); AN.cur = back; AN.curName = backName;
+        if (!AN.mx || tok !== AN.gtok) return;       // orada boshqa harakat boshlangan
+        const bk = AN.base || back, bkn = AN.baseName || backName;
+        bk.reset().play(); act.crossFadeTo(bk, 0.5, !1); AN.cur = bk; AN.curName = bkn; AN.gest = null;
         setTimeout(() => { try { act.stop(); } catch {} }, 600);
       }, Math.max(300, (act.getClip().duration - (ANIM_SKIP[name] || 0) - 0.45) * 1e3));
     });
@@ -165,7 +176,7 @@ function _y(i, e = {}) {
   function startAnims() {
     AN.mx = new THREE.AnimationMixer(v.scene); AN.cur = null; AN.on = !1; AN.busy = 0; AN.clips = {};
     playIdle("idle");
-    setTimeout(() => { ["greet", "idle2", "pose", "vsign", "bow"].forEach((n) => loadVrma(n)); }, 2500);   // qolganlari fonda
+    setTimeout(() => { ["greet", "talk", "idle2", "idle3", "lookaway", "cheer", "thanks", "dismiss", "crazy", "pose", "vsign", "hello2", "salute", "victory", "bow"].forEach((n, k) => setTimeout(() => loadVrma(n), k * 400)); }, 2500);   // qolganlari fonda, birma-bir
   }
   function y() {
     let O = i.clientWidth,
@@ -491,9 +502,18 @@ function _y(i, e = {}) {
       for (const nm of ["neck", "head", "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm"]) { const bn = K(nm); bn && bn.quaternion.identity(); }
       AN.mx.update(ae);
       AN.busy > 0 && (AN.busy = Math.max(0, AN.busy - ae));
-      if (AN.on && !AN.busy && !g.talking && !g.ana) {
+      const spk = g.lvl > 0.05;
+      AN.spk = spk ? Math.min(2, (AN.spk || 0) + ae) : Math.max(-2, (AN.spk || 0) - ae * 1.2);
+      if (AN.on && AN.spk > 0.6 && AN.baseName !== "talk") playIdle("talk");                 // gapira boshladi: qo'llari bilan gapiradi
+      else if (AN.on && AN.spk < -0.8 && AN.baseName === "talk") playIdle(AN.rest || "idle"); // jim bo'ldi: tinch turishga qaytadi
+      if (AN.on && !AN.busy && AN.baseName !== "talk") {
         AN.idleT -= ae;
-        if (AN.idleT <= 0) { AN.idleT = 16 + Math.random() * 14; AN.list.idle2 && playIdle(AN.curName === "idle" ? "idle2" : "idle"); }
+        if (AN.idleT <= 0) {
+          AN.idleT = 14 + Math.random() * 14;
+          const r = Math.random();
+          if (r < 0.3) playOnce("lookaway");
+          else { const nx = ["idle", "idle2", "idle3"].filter((x) => x !== AN.baseName)[Math.random() < 0.5 ? 0 : 1]; AN.rest = nx; playIdle(nx); }
+        }
       }
     }
     let Ve = X();
@@ -673,9 +693,11 @@ function _y(i, e = {}) {
       },
       react(O) {
         O === "wave"
-          ? (playOnce("greet") || (g.wave = 1.8))
-          : O === "nod" && Math.random() < 0.35 && playOnce("vsign")
+          ? (playOnce(Math.random() < 0.5 ? "greet" : "hello2") || playOnce("greet") || (g.wave = 1.8))
+          : O === "nod" && Math.random() < 0.5 && playOnce(["vsign", "cheer", "thanks", "victory"][Math.floor(Math.random() * 4)])
           ? 0
+          : ["cheer", "victory", "thanks", "salute", "dismiss", "crazy", "handup", "reach", "lookaway", "pose", "vsign", "hello2", "greet"].indexOf(O) >= 0
+          ? playOnce(O, !0)
           : O === "bow"
           ? playOnce("bow")
           : O === "tilt"
@@ -693,6 +715,28 @@ function _y(i, e = {}) {
       dbg: g,
       anim: () => (AN.on ? AN.curName : "") + (AN.busy > 0 ? "+gest" : ""),
       play: (n) => playOnce(n),
+      // Talking Tom: ustozga tegilganda (x, y: 0..1, ekran bo'yicha). Qaytaradi: "head" | "body" | ""
+      poke(px, py) {
+        if (!v) return "";
+        const hd = K("head"), ch = K("chest") || K("spine");
+        if (!hd) return "";
+        const pr = (o) => { const w = new b(); o.getWorldPosition(w); w.project(h); return { x: (w.x + 1) / 2, y: (1 - w.y) / 2 }; };
+        const H = pr(hd), C = ch ? pr(ch) : { x: H.x, y: H.y + 0.25 };
+        const r = Math.max(0.06, Math.abs(C.y - H.y) * 0.7);
+        const part = Math.hypot((px - H.x) * (i.clientWidth / i.clientHeight), py - H.y) < r ? "head" : (Math.abs(px - C.x) < r * 1.6 && py > H.y ? "body" : "");
+        if (!part) return "";
+        const t = performance.now();
+        AN.pk = (AN.pk || []).filter((x) => t - x < 3500); AN.pk.push(t);
+        if (AN.pk.length >= 5) { AN.pk = []; J("angry"); setTimeout(() => J("idle"), 1800); playOnce("dismiss", !0) || playOnce("crazy", !0); return part; }
+        if (part === "head") {
+          const o = [["laugh", "lookaway"], ["happy", "thanks"], ["laugh", "pose"], ["happy", "vsign"]][AN.pkh = ((AN.pkh || 0) + 1) % 4];
+          J(o[0]); setTimeout(() => J("idle"), 1600); playOnce(o[1], !0) || (g.tilt = 1.4);
+        } else {
+          const o = [["surprised", "crazy"], ["laugh", "cheer"], ["happy", "salute"], ["surprised", "dismiss"]][AN.pkb = ((AN.pkb || 0) + 1) % 4];
+          J(o[0] === "surprised" ? "happy" : o[0]); g.intro = 1; setTimeout(() => J("idle"), 1600); playOnce(o[1], !0) || (g.nod = 1);
+        }
+        return part;
+      },
       talking: (O) => {
         g.talking = !!O;
       },

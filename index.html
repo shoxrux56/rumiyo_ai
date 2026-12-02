@@ -18,7 +18,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="preload" href="vrm/rumiyo-vrm.js?v=9" as="script">
+<link rel="preload" href="vrm/rumiyo-vrm.js?v=10" as="script">
 <link rel="preload" href="vrm/ustoz-f1.vrm?v=3" as="fetch" crossorigin>
 <style>
 :root{--bg:#fff7ee;--bg2:#ffe9d2;--surf:#ffffff;--line:#f0d9c0;--tx:#2a1a10;--mut:#8a6a52;--acc:#e8590c;--acc2:#ffb703;--me:#fde3c8;--ok:#2b8a3e}
@@ -150,6 +150,29 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 @keyframes sksp{10%{opacity:1}to{opacity:0;transform:rotate(var(--a)) translateY(calc(-1 * var(--d)))}}
 @keyframes skup{from{transform:scale(1.9)}}
 @keyframes skland{50%{transform:scale(1.35)}}
+/* ---- Talking Tom uslubi: salom ekranida ustoz butun ekranda ---- */
+body.hs{background:#111}
+body.hs .av{position:fixed!important;inset:0;width:auto;height:auto;aspect-ratio:auto;margin:0;border-radius:0;box-shadow:none;z-index:0}
+body.hs .av.av-pop{animation:none}
+body.hs #s-hello .mid{position:relative;z-index:2;justify-content:flex-end;gap:10px;padding-bottom:max(18px,env(safe-area-inset-bottom,0px));pointer-events:none}
+body.hs #s-hello .mid>*{pointer-events:auto}
+body.hs #s-hello .mid>*:not(.av):not(#b-chg):not(#pick):not(#h-title){position:relative;z-index:2}
+body.hs #h-title{font-size:1.05rem;margin:0;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6);position:fixed;z-index:2;top:calc(58px + env(safe-area-inset-top,0px));left:0;right:0;pointer-events:none}
+body.hs #s-hello .note{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+body.hs #h-lang{display:none}
+body.hs #h-topic{background:rgba(255,255,255,.88);color:#3a2414;border-radius:16px;padding:8px 14px;font-size:.9rem;max-width:min(92vw,420px);box-shadow:0 4px 16px rgba(0,0,0,.2);margin:0}
+body.hs #b-go{width:96px;height:96px;box-shadow:0 8px 30px rgba(232,89,12,.55);animation:hgo 1.6s ease-in-out infinite}
+@keyframes hgo{50%{transform:scale(1.07);box-shadow:0 8px 40px rgba(232,89,12,.8)}}
+body.hs #s-hello .state{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6);font-weight:600}
+body.hs #b-chg{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:5;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.85);text-decoration:none;font-size:1.3rem;padding:0;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+body.hs #pick{position:fixed;left:0;right:0;bottom:0;z-index:6;max-width:none;background:#fff;color:#2a1a10;border-radius:22px 22px 0 0;padding:16px max(16px,env(safe-area-inset-left,0px)) max(18px,env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.3);animation:shup .35s ease}
+@keyframes shup{from{transform:translateY(100%)}}
+body.hs #lockmsg{display:none!important}
+body.hs #pickhint{background:#fff;border-radius:12px;padding:6px 12px}
+body.hs .tapme{position:fixed;left:0;right:0;text-align:center;white-space:nowrap;top:40%;z-index:3;color:#fff;font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,.6);pointer-events:none;animation:tapf 2.6s ease forwards}
+@keyframes tapf{0%,70%{opacity:1}100%{opacity:0}}
+.pokefx{position:fixed;z-index:4;pointer-events:none;font-size:28px;animation:pkf .9s ease-out forwards}
+@keyframes pkf{to{transform:translateY(-60px) scale(1.4);opacity:0}}
 </style>
 </head>
 <body>
@@ -174,13 +197,13 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
         <button type="button" class="pc" data-c="angry" aria-pressed="false"><span class="e">😤</span><b>Qattiq</b><span>Talabchan, xatoni o'tkazib yubormaydi, lekin kulgili</span></button>
       </div>
     </div>
-    <button type="button" id="b-chg" class="link chg" hidden>Ustozni o'zgartirish</button>
+    <button type="button" id="b-chg" class="link chg" hidden title="Ustozni o'zgartirish" aria-label="Ustozni o'zgartirish">⚙️</button>
     <p id="lockmsg" class="note" hidden></p>
     <button type="button" id="b-3d" class="link note" hidden>3D avatarni qayta yoqish (yengil rejim yoniq)</button>
     <p id="pickhint" class="note" hidden style="color:var(--acc)">Avval jinsingiz, ustoz ko'rinishi va xarakterni tanlang</p>
     <p class="lead" id="h-topic">Bugungi darsni ruscha gaplashib mustahkamlaymiz. Mikrofonga ruxsat bering.</p>
     <button id="b-go" class="orb big" aria-label="Boshlash"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-    <p class="state">Boshlash uchun bosing</p>
+    <p class="state">Gaplashish uchun bosing</p>
   </div>
 </section>
 
@@ -207,7 +230,7 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 </section>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="vrm/rumiyo-vrm.js?v=9"></script>
+<script src="vrm/rumiyo-vrm.js?v=10"></script>
 <script>
 (function () {
   "use strict";
@@ -216,7 +239,7 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
   var EN = false;   // havola ichidagi til: ingliz bo'lsa true (token = base64(json).imzo)
   try { var _b = token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/"); EN = JSON.parse(decodeURIComponent(escape(atob(_b + "===".slice((_b.length + 3) % 4))))).g === "en"; } catch (e) {}
   var FLAG = EN ? "🇬🇧 " : "🇷🇺 ", LNAME = EN ? "inglizcha" : "ruscha";
-  try { var _bd = document.createElement("p"); _bd.className = "note"; _bd.style.margin = "2px 0 6px"; _bd.textContent = (EN ? "🇬🇧 Ingliz tili" : "🇷🇺 Rus tili") + " · tilni botdagi «🌐 Tilni almashtirish» tugmasi o'zgartiradi"; var _ht = document.getElementById("h-title"); _ht.parentNode.insertBefore(_bd, _ht.nextSibling); } catch (e) {}
+  try { var _bd = document.createElement("p"); _bd.className = "note"; _bd.id = "h-lang"; _bd.style.margin = "2px 0 6px"; _bd.textContent = (EN ? "🇬🇧 Ingliz tili" : "🇷🇺 Rus tili") + " · tilni botdagi «🌐 Tilni almashtirish» tugmasi o'zgartiradi"; var _ht = document.getElementById("h-title"); _ht.parentNode.insertBefore(_bd, _ht.nextSibling); } catch (e) {}
   if (EN) { var _t = document.getElementById("h-topic"); if (_t) _t.textContent = "Bugungi darsni inglizcha gaplashib mustahkamlaymiz. Mikrofonga ruxsat bering."; }
   // havola ichidagi ma'lumot (h: 1 = kirish suhbati, 2 = to'g'ridan-to'g'ri darsga; x = dars manzili; i = dars raqami)
   var TI = {};
@@ -291,6 +314,7 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
   function show(id) { ["s-msg", "s-hello", "s-chat", "s-end"].forEach(function (s) { $(s).classList.toggle("hide", s !== id); }); var holder = $("av");
     if (id === "s-hello") { var mid = $("s-hello").querySelector(".mid"); mid.insertBefore(holder, mid.firstChild); avC.enter(); }
     else if (id === "s-chat") { $("s-chat").querySelector(".bar").insertAdjacentElement("afterend", holder); avC.enter(); }
+    document.body.classList.toggle("hs", id === "s-hello");
     applyView(id); }
   function state(t) { $("state").textContent = t; }
   function fmt(s) { s = Math.max(0, s | 0); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
@@ -415,6 +439,7 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
       set: function (n) { st.emo = n; cur.set(n); }, talking: function (v) { st.talking = !!v; cur.talking(v); },
       analyser: function (a) { st.ana = a || null; cur.analyser(a); }, enter: function () { cur.enter(); },
       react: function (n) { if (cur.react) cur.react(n); },
+      poke: function (x, y) { return cur.poke ? cur.poke(x, y) : ""; },
       view: function (v) { if (cur.setView) { cur.setView(v); return true; } return false; },
       model: function (u, fr) { if (!cur.setModel) { if (u !== curUrl) { curUrl = u; useSvg(); } return; } if (cur.setModel) { cur.friendly(fr); if (u !== curUrl) { curUrl = u; clearTimeout(mt); mt = setTimeout(function () { try { cur.setModel(u); } catch (e) {} }, 180); } } },
       lite: function () { useSvg(); }
@@ -423,6 +448,20 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
     return api;
   }
   var avCur = "", avC = makeAv($("av")), avH = avC;
+  // Talking Tom: ustozning boshiga yoki tanasiga tegilsa, kuladi, uyaladi, ko'p tegilsa jahli chiqadi
+  (function () {
+    var av = $("av"), shown = false;
+    av.addEventListener("pointerdown", function (ev) {
+      var r = av.getBoundingClientRect(); if (!r.width) return;
+      var part = avC.poke((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height);
+      if (!part) return;
+      var fx = document.createElement("div"); fx.className = "pokefx"; fx.textContent = part === "head" ? ["😊", "😆", "💕", "😳"][Math.floor(Math.random() * 4)] : ["😲", "🤭", "✨", "😄"][Math.floor(Math.random() * 4)];
+      fx.style.left = (ev.clientX - 14) + "px"; fx.style.top = (ev.clientY - 20) + "px"; document.body.appendChild(fx); setTimeout(function () { fx.remove(); }, 950);
+      try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+    });
+    window.__hsTip = function () { if (shown || !document.body.classList.contains("hs")) return; shown = true; var t = document.createElement("div"); t.className = "tapme"; t.textContent = "👆 Ustozga tegib ko'ring!"; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2700); };
+  })();
+
   avH.set("happy"); setTimeout(function () { avH.set("idle"); }, 1800);
   var sel = { g: gender, a: "f1", c: chosen ? P.c : "" };
   function saveLocal() { try { localStorage.setItem("rumiyo_pick", JSON.stringify(P)); } catch (e) {} }
@@ -453,6 +492,7 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
       var d = b.dataset;
       if (d.g) { gender = d.g; sel.g = d.g; } else if (d.a) { P.a = d.a; sel.a = d.a; } else if (d.c) { P.c = d.c; sel.c = d.c; }
       applyPick(!!(d.a || d.c)); $("pickhint").hidden = true;
+      if (d.c && document.body.classList.contains("hs")) setTimeout(function () { $("pick").hidden = true; $("h-title").textContent = tname() + " bilan gaplashamiz"; }, 450);   // tanlandi: pastki oyna yopiladi, mikrofon ochiladi
     };
   })(pbs[pi]);
   $("b-chg").onclick = function () { picking = true; sel = { g: gender, a: "f1", c: P.c }; helloMode(); applyPick(false); };
@@ -511,9 +551,9 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
   var CAPC = { friendly: "#2f8fe0", fiery: "#e0457b", sweet: "#ec6fb0", angry: "#e8590c" };
   function stageOn() { return document.body.classList.contains("stage"); }
   function applyView(screen) {
-    var chat = screen === "s-chat", v = chat ? (viewMode === "stage" ? "bust" : "body") : "face";
+    var chat = screen === "s-chat", v = chat ? (viewMode === "stage" ? "bust" : "body") : (screen === "s-hello" ? "body" : "face");
     var ok = avC.view(v);
-    $("av").classList.toggle("body", ok && v === "body");
+    $("av").classList.toggle("body", ok && v === "body" && screen !== "s-hello");
     document.body.classList.toggle("stage", chat && viewMode === "stage");
     $("b-view").textContent = viewMode === "stage" ? "🪟" : "🎬"; $("b-view").title = viewMode === "stage" ? "Kichik ko'rinish" : "To'liq ekran";
     $("b-hist").hidden = !(chat && viewMode === "stage");
@@ -952,7 +992,7 @@ body.stage .dock .link{color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6)}
   };
 
   if (!token) { $("msg-t").textContent = "Bot orqali oching"; $("msg-p").textContent = "Bu sahifa botda dars testidan keyin chiqadigan «AI bilan suhbat» tugmasi orqali ochiladi."; show("s-msg"); }
-  else show("s-hello");
+  else { show("s-hello"); setTimeout(function () { try { window.__hsTip(); } catch (e) {} }, 5000); }
 })();
 </script>
 </body>
