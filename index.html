@@ -210,18 +210,22 @@ body.stage .dock .state{font-size:.72rem}
 body.stage #b-mic{width:64px;height:64px}
 @media (max-height:560px){body.stage #cap{max-height:16vh;font-size:.85rem}body.stage #cap-t{max-height:calc(16vh - 18px)}body.stage #b-mic{width:54px;height:54px}body.stage .dock .state{display:none}}
 /* ---- Talking Tom + Duolingo: pastda 2 ta tugma (Suhbat / Darslar) va darslar yo'li ---- */
-body.tabs{--tabh:calc(70px + env(safe-area-inset-bottom,0px));padding-bottom:calc(var(--tabh) + 8px)}
+body.tabs{--tabh:calc(68px + env(safe-area-inset-bottom,0px));padding-bottom:calc(var(--tabh) + 8px)}
 body.tabs .scr{height:calc(100dvh - 24px - var(--tabh))}
 body.tabs.hs #pick{bottom:var(--tabh);border-radius:22px;padding-bottom:16px}
 body.tabs.hs #s-hello .mid{padding-bottom:12px}
 body.tabs.stage .dock{margin-bottom:0;padding-bottom:10px}
-#tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;gap:10px;padding:8px max(14px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-right,0px));background:#fff;border-top:2px solid #ece4f7;box-shadow:0 -6px 22px rgba(40,20,80,.12)}
-#tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:54px;border:0;border-radius:18px;font:800 16px/1 Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;color:#7a6c8f;background:#f3effa;box-shadow:0 4px 0 #ddd3ee;cursor:pointer;transition:transform .12s,box-shadow .12s,background .2s;-webkit-tap-highlight-color:transparent;position:relative}
-#tabs button i{font-style:normal;font-size:24px;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.15))}
-#tabs button:active{transform:translateY(3px);box-shadow:0 1px 0 #ddd3ee}
-#tabs button.on[data-t=chat]{background:linear-gradient(180deg,#ff8fb3,#ff5c8a);color:#fff;box-shadow:0 4px 0 #d63d6b}
-#tabs button.on[data-t=les]{background:linear-gradient(180deg,#7ee03a,#58cc02);color:#fff;box-shadow:0 4px 0 #46a302}
-#tabs button.call::after{content:"";position:absolute;top:-5px;right:-3px;width:16px;height:16px;border-radius:50%;background:#ff4b4b;border:3px solid #fff;animation:tbping 1.2s infinite}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:space-around;padding:6px max(10px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-right,0px));background:rgba(255,255,255,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid #ece6f3;box-shadow:0 -4px 20px rgba(40,20,80,.08)}
+#tabs button{flex:1;max-width:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:56px;border:0;background:none;padding:0;font:800 12px/1 Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.02em;color:#a39bb3;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative;transition:color .2s}
+#tabs button .ic{width:64px;height:32px;border-radius:16px;display:grid;place-items:center;transition:background .25s,transform .2s}
+#tabs button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+#tabs button:active .ic{transform:scale(.92)}
+#tabs button.on[data-t=chat]{color:#e8467c}
+#tabs button.on[data-t=chat] .ic{background:#ffe3ec}
+#tabs button.on[data-t=les]{color:#3f9e00}
+#tabs button.on[data-t=les] .ic{background:#e4f8d4}
+#tabs button.on svg{fill:currentColor;fill-opacity:.18;transform:translateY(-1px)}
+#tabs button.call .ic::after{content:"";position:absolute;top:2px;left:calc(50% + 14px);width:12px;height:12px;border-radius:50%;background:#ff4b4b;border:2px solid #fff;animation:tbping 1.2s infinite}
 @keyframes tbping{50%{transform:scale(1.3)}}
 #les{position:fixed;left:0;right:0;top:0;bottom:var(--tabh);z-index:59;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#eaf3ff url("https://shoxrux56.github.io/trener/rumiyo3d/bg-path.webp") center top/cover no-repeat;color:#2b2140;font-family:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #les .lh{position:sticky;top:0;z-index:3;margin:0;padding:calc(10px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) 12px max(14px,env(safe-area-inset-left,0px));background:linear-gradient(rgba(255,255,255,.92),rgba(255,255,255,.82));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(60,40,120,.12);display:flex;align-items:center;gap:12px}
@@ -875,7 +879,8 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
   function initTabs() {
     if ($("tabs") || !TI.u || TI.h === 3) return;
     var nav = document.createElement("nav"); nav.id = "tabs";
-    nav.innerHTML = '<button data-t="chat" class="on"><i>💬</i>Suhbat</button><button data-t="les"><i>📚</i>Darslar</button>';
+    nav.innerHTML = '<button data-t="chat" class="on" aria-label="Suhbat"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 9.5h.01M12 9.5h.01M15.5 9.5h.01" stroke-width="3"/></svg></span>Suhbat</button>' +
+      '<button data-t="les" aria-label="Darslar"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.3 5 7.9 4.3 4.5 4.5v13c3.4-.2 5.8.5 7.5 2 1.7-1.5 4.1-2.2 7.5-2v-13c-3.4-.2-5.8.5-7.5 2z"/><path d="M12 6.5v13"/></svg></span>Darslar</button>';
     nav.onclick = function (e) { var b = e.target.closest && e.target.closest("button"); if (b) showTab(b.dataset.t); };
     var sec = document.createElement("section"); sec.id = "les"; sec.hidden = true;
     document.body.appendChild(sec); document.body.appendChild(nav); document.body.classList.add("tabs");
