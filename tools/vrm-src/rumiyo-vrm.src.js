@@ -114,6 +114,18 @@ function baseAnims(e) {
   if (!b) return DEF_ANIMS;
   const o = {}; for (const k in DEF_ANIMS) o[k] = DEF_ANIMS[k].replace(/^vrm\//, b); return o;
 }
+function dirOf(u) { return String(u).replace(/[?#].*$/, "").replace(/[^/]*$/, ""); }
+// .vrm/.vrma faylining .gz nusxasini olib, brauzerning o'zida ochadi. Bo'lmasa null (oddiy fayl yuklanadi)
+async function fetchGz(url) {
+  if (typeof DecompressionStream === "undefined" || !/\.vrma?(\?|#|$)/.test(url)) return null;
+  try {
+    const r = await fetch(String(url).replace(/(\.vrma?)(\?|#|$)/, "$1.gz$2"));
+    if (!r.ok) return null;
+    const ab = await r.arrayBuffer(), u8 = new Uint8Array(ab, 0, 2);
+    if (u8[0] !== 0x1f || u8[1] !== 0x8b) return ab;           // server o'zi ochib bergan
+    return await new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  } catch (e) { return null; }
+}
 function setRot(o, x, y, z) { o.rotation.set(x, y, z); }
 function addRot(o, x, y, z) { o.rotation.x += x; o.rotation.y += y; o.rotation.z += z; }
 
@@ -217,7 +229,8 @@ function _y(i, e = {}) {
     const url = AN.list[name];
     if (!url) return Promise.resolve(null);
     AN.vrma[name] = new Promise((res) => {
-      animLoader.load(url, (g) => res((g.userData.vrmAnimations || [])[0] || null), void 0, () => res(null));
+      const ok = (g) => res((g.userData.vrmAnimations || [])[0] || null), bad = () => res(null);
+      fetchGz(url).then((buf) => { if (buf) animLoader.parse(buf, dirOf(url), ok, bad); else animLoader.load(url, ok, void 0, bad); });
     });
     return AN.vrma[name];
   }
@@ -290,7 +303,8 @@ function _y(i, e = {}) {
   function startAnims() {
     AN.mx = new THREE.AnimationMixer(v.scene); AN.sq = null; AN.cur = null; AN.on = !1; AN.busy = 0; AN.clips = {};
     playIdle("idle");
-    setTimeout(() => { ["greet", "talk", "idle2", "idle3", "lookaway", "cheer", "thanks", "dismiss", "crazy", "pose", "vsign", "hello2", "salute", "victory", "bow", "handup", "reach", "showoff", "shoot", "spin", "squat"].forEach((n, k) => setTimeout(() => loadVrma(n), k * 400)); }, 2500);   // qolganlari fonda, birma-bir
+    // fonda faqat eng kerakli harakatlar oldindan yuklanadi; qolganlari birinchi kerak bo'lganda (telefon internetini band qilmaydi)
+    setTimeout(() => { ["talk", "greet", "idle2", "thanks", "cheer"].forEach((n, k) => setTimeout(() => loadVrma(n), k * 700)); }, 4000);
   }
   function y() {
     let O = i.clientWidth,
@@ -326,10 +340,8 @@ function _y(i, e = {}) {
         (B = null), W(Q);
       }
     };
-    new Eo()
-      .register((Q) => new Nd(Q))
-      .load(
-        O,
+    const ML = new Eo().register((Q) => new Nd(Q));
+    const onOk =
         (Q) => {
           try {
             if (v) {
@@ -403,12 +415,12 @@ function _y(i, e = {}) {
               g.onFail && g.onFail();
           }
           ee();
-        },
-        void 0,
-        () => {
+        };
+    const onErr = () => {
           (m = !0), g.onFail && g.onFail(), ee();
-        },
-      );
+        };
+    // siqilgan (.gz) nusxa 2.4 barobar kichik: 3.4 MB o'rniga 1.4 MB yuklanadi, brauzer o'zi ochadi
+    fetchGz(O).then((buf) => { if (buf) ML.parse(buf, dirOf(O), onOk, onErr); else ML.load(O, onOk, void 0, onErr); });
   }
   W(t);
   function J(O) {
