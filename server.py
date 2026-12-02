@@ -2536,6 +2536,7 @@ async def admin_reset_user(request):
             n += db.execute(f"DELETE FROM {t} WHERE {col}=?", (uid,)).rowcount
         except Exception as e:
             print("reset_user", t, type(e).__name__)
+    n += db.execute("DELETE FROM smeta WHERE k LIKE ?", ("gr:%d:%%" % uid,)).rowcount       # "bugun salom berilgan" belgilari ham
     db.commit()
     return web.json_response({"ok": True, "deleted": n})
 
