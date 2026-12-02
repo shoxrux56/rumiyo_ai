@@ -998,7 +998,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     b.href = lessonUrl() || (botUrl.replace(/\?.*$/, "") + ((TI.h === 6 || TI.h === 8) ? "" : "?start=dars"));
     b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);z-index:30;white-space:nowrap;width:auto;padding:12px 22px;box-shadow:0 6px 24px rgba(0,0,0,.35);text-decoration:none";
     var toLes = $("tabs") && lessonUrl() && TI.h !== 3 && TI.h !== 7;
-    if (toLes) { var tb = document.querySelector('#tabs [data-t=les]'); if (tb) tb.classList.add("call"); pointToLessons(); return; }   // katta tugma yuzni yopmasin: pastdagi «Darslar» ko'rsatiladi
+    if (toLes) { var tb = document.querySelector('#tabs [data-t=les]'); if (tb) tb.classList.add("call"); pointToLessons(); endIntroSoon(); return; }   // katta tugma yuzni yopmasin: pastdagi «Darslar» ko'rsatiladi
     b.addEventListener("click", function (e) {
       if (toLes) { e.preventDefault(); showTab("les"); return; }     // Rumiyo: «Darslar bo'limiga o't, tugat, men ko'rib o'tiraman»
       if (lessonUrl()) return;      // saytning o'zida: trenerga o'tadi
@@ -1235,7 +1235,31 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     ws.onerror = function () { if (!L.closed && !L.ready) liveFail(); };
   }
 
+  // darsni tugatmay qaytgan bo'lsa (bugun salom berilgan): Rumiyo gaplashmaydi, darsga yuboradi (Gemini ham ishlatilmaydi)
+  var NOTALK = ["Yo'q-yo'q, avval dars! 😉 Darsni tugatmaguningizcha gaplashmayman.", "Hali darsni tugatmadingiz-ku! 🙈 Avval dars, keyin bemalol suhbatlashamiz.",
+    "Meni aldab bo'lmaydi 😏 Dars tugamadi! Pastdagi «Darslar» bo'limiga kiring.", "Dars qilmaguningizcha gaplashmayman, xafa bo'laman! 😤 «Darslar»ga kiring."];
+  // kirish suhbati tugadi (Rumiyo «Darslar»ni ko'rsatdi): u gapini tugatgach suhbat yopiladi, darsdan oldin gaplashib o'tirilmaydi
+  function endIntroSoon() {
+    var t0 = Date.now(), iv = setInterval(function () {
+      var L = live;
+      if (!L || L.closed) { clearInterval(iv); return; }
+      var quiet = !(L.srcs && L.srcs.length) && Date.now() - (L.aiT || 0) > 5000;
+      if (quiet || Date.now() - t0 > 45000) {
+        clearInterval(iv);
+        try { liveCleanup(); live = null; stopMic(); if (tick) clearInterval(tick); } catch (e) {}
+        try { post("ai/end", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: token }) }).catch(function () {}); } catch (e) {}
+        try { localStorage.setItem(gKey(), "1"); } catch (e) {}
+        show("s-hello"); cameBack();
+      }
+    }, 1000);
+  }
+  function blockTalk() {
+    var tp = $("h-topic"); if (tp) tp.textContent = NOTALK[Math.floor(Math.random() * NOTALK.length)];
+    try { avC.react("no"); setTimeout(function () { avC.react("pointdown"); }, 1300); } catch (e) {}
+    var a = $("lesarrow"); if (a && a.parentNode) a.parentNode.removeChild(a); setTimeout(pointToLessons, 400);
+  }
   function begin() {
+    if (GREETED && TI.h !== 3 && TI.h !== 6 && TI.h !== 8 && lessonUrl()) return blockTalk();
     try { var AC0 = window.AudioContext || window.webkitAudioContext; window._pc = new AC0(); window._pc.resume(); } catch (e) {}   // ovoz bosish paytida ochiladi (aks holda telefon bloklaydi)
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.MediaRecorder) {
       return noMic("Mikrofon bu yerda ishlamaydi", "Mikrofon ochilmadi. Qurilma sozlamasidan mikrofonga ruxsat bering.");
