@@ -18,7 +18,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="preload" href="vrm/rumiyo-vrm.js?v=10" as="script">
+<link rel="preload" href="vrm/rumiyo-vrm.js?v=11" as="script">
 <link rel="preload" href="vrm/ustoz-f1.vrm?v=3" as="fetch" crossorigin>
 <style>
 :root{--bg:#fff7ee;--bg2:#ffe9d2;--surf:#ffffff;--line:#f0d9c0;--tx:#2a1a10;--mut:#8a6a52;--acc:#e8590c;--acc2:#ffb703;--me:#fde3c8;--ok:#2b8a3e}
@@ -251,7 +251,7 @@ body.hs .av.ny .ny-lights,body.stage .av.ny .ny-lights{top:env(safe-area-inset-t
 </section>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="vrm/rumiyo-vrm.js?v=10"></script>
+<script src="vrm/rumiyo-vrm.js?v=11"></script>
 <script>
 (function () {
   "use strict";
@@ -611,10 +611,22 @@ body.hs .av.ny .ny-lights,body.stage .av.ny .ny-lights{top:env(safe-area-inset-t
   var lastReact = 0;
   function reactFrom(t) {
     var now = Date.now(); if (!t || now - lastReact < 2200) return;
-    var n = /\b(salom|assalom|privet|hello)\b|xayr|ko['\u2018\u2019`]?rishguncha|привет|здравствуй|до свидания/i.test(t) ? "wave"
-      : /\b(voy+|wow|oo+h*|ey|haa+)\b|!!/i.test(t) ? "surprise"
-      : /\b(to['\u2018\u2019`]?g['\u2018\u2019`]?ri|barakalla|zo['\u2018\u2019`]?r|molodets|qoyil|aynan|ofarin)\b|правильно|отлично/i.test(t) ? "nod"
-      : /\?/.test(t) ? "tilt" : "";
+    var A = "['\u2018\u2019`]?", pick = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+    var n = /xayr|ko['\u2018\u2019`]?rishguncha|до свидания|пока\b|goodbye|bye\b/i.test(t) ? pick(["bow", "wave1", "salute"])
+      : /\b(salom|assalom|privet|hello)\b|привет|здравствуй/i.test(t) ? pick(["wave", "wave1", "hello2"])
+      : new RegExp("tabrik|g" + A + "alaba|yutdingiz|bayram|yangi yil|поздравля|ура\\b|hooray", "i").test(t) ? pick(["cheer", "victory", "spin", "clap"])
+      : new RegExp("\\b(barakalla|zo" + A + "r|molodets|qoyil|ofarin|ajoyib|super)\\b|молодец|отлично|great|excellent", "i").test(t) ? pick(["clap", "vsign", "cheer", "thanks", "nod"])
+      : new RegExp("\\b(to" + A + "g" + A + "ri|aynan|ha+,?\\s|xuddi shunday)\\b|правильно|верно|\\bright\\b", "i").test(t) ? pick(["yes", "nod"])
+      : new RegExp("noto" + A + "g" + A + "ri|\\b(yo" + A + "q+|xato)\\b|неправильно|\\bнет\\b|wrong", "i").test(t) ? pick(["no", "facepalm"])
+      : new RegExp("bilmadim|bilmayman|kim biladi|qiziq-?ku|не знаю", "i").test(t) ? "shrug"
+      : new RegExp("o" + A + "ylab|o" + A + "ylang|o" + A + "ylay|hmm+|qani,? |думай|подумай", "i").test(t) ? "think"
+      : new RegExp("rahmat|tashakkur|спасибо|thank", "i").test(t) ? pick(["thanks", "bow"])
+      : new RegExp("raqs|o" + A + "yna|танц|dance", "i").test(t) ? pick(["dance", "spin"])
+      : new RegExp("yaxshi ko" + A + "raman|sevaman|jonim|azizim|shirin", "i").test(t) ? pick(["cheeks", "cheeks", "shoot"])
+      : new RegExp("mana bu|qarang|e" + A + "tibor|смотри|look", "i").test(t) ? pick(["point", "showoff", "reach"])
+      : new RegExp("mashq|sport|turing|o" + A + "rningizdan", "i").test(t) ? "squat"
+      : /\b(voy+|wow|oo+h*|ey|haa+)\b|!!/i.test(t) ? pick(["surprise", "facepalm"])
+      : /\?/.test(t) ? pick(["tilt", "handup", "think", "tilt"]) : "";
     if (n) { lastReact = now; avC.react(n); }
   }
   function setAv(n) {

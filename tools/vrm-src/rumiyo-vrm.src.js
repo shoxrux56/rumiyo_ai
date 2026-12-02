@@ -13,10 +13,51 @@ const gy = ["angry", "happy", "sad", "relaxed", "surprised"];
 const DEF_ANIMS = { idle: "vrm/anim/idle.vrma?v=1", idle2: "vrm/anim/idle2.vrma?v=1", greet: "vrm/anim/greet.vrma?v=1",
   pose: "vrm/anim/pose.vrma?v=2", vsign: "vrm/anim/vsign.vrma?v=2", bow: "vrm/anim/bow.vrma?v=2" };
 // Talking Tom uslubidagi qo'shimcha harakatlar (Mixamo/VRoid yozuvlari, siqilgan)
-for (const k of ["idle3", "talk", "cheer", "victory", "thanks", "salute", "hello2", "lookaway", "dismiss", "crazy", "handup", "reach"])
+for (const k of ["idle3", "talk", "cheer", "victory", "thanks", "salute", "hello2", "lookaway", "dismiss", "crazy", "handup", "reach", "showoff", "shoot", "spin", "squat"])
   DEF_ANIMS[k] = "vrm/anim/" + k + ".vrma?v=1";
 for (const k of ["idle", "idle2", "greet"]) DEF_ANIMS[k] = DEF_ANIMS[k].replace("?v=1", "?v=2");
 const ANIM_SKIP = { greet: 2.3 };
+
+// ---------- Qo'lda yozilgan harakatlar (litsenziyasiz, o'zimizniki). Burchaklar: [x, y, z]; y/z VRM0 uchun avtomatik teskari ----------
+const AL = [0, 0.15, -1.25], AR = [0, -0.15, 1.25];          // tinch: qo'llar pastda
+const mir = (a) => [a[0], -a[1], -a[2]];
+function rep(n, f) { const o = []; for (let k = 0; k < n; k++) o.push(...f(k)); return o; }
+const SYN = {
+  clap: () => { const op = { leftUpperArm: [0, 0.95, -1.05], rightUpperArm: [0, -0.95, 1.05], leftLowerArm: [0, 1.25, 0], rightLowerArm: [0, -1.25, 0] },
+    cl = { leftUpperArm: [0, 1.2, -1.0], rightUpperArm: [0, -1.2, 1.0], leftLowerArm: [0, 1.45, 0], rightLowerArm: [0, -1.45, 0] };
+    return [[0, {}], [0.35, op], ...rep(5, (k) => [[0.5 + k * 0.36, cl], [0.68 + k * 0.36, op]]), [2.6, {}]]; },
+  think: () => { const p = { rightUpperArm: [0, -0.75, 1.15], rightLowerArm: [0, -2.35, 0], leftUpperArm: [0, 0.75, -1.2], leftLowerArm: [0, 1.5, 0], head: [-0.12, 0.12, 0.14], neck: [-0.05, 0.05, 0.04] };
+    return [[0, {}], [0.5, p], [1.4, Object.assign({}, p, { head: [-0.16, 0.2, 0.18] })], [2.6, p], [3.1, {}]]; },
+  shrug: () => { const p = { leftUpperArm: [0, 0.35, -0.85], rightUpperArm: [0, -0.35, 0.85], leftLowerArm: [0, 1.3, 0], rightLowerArm: [0, -1.3, 0], leftShoulder: [0, 0, 0.18], rightShoulder: [0, 0, -0.18], head: [0, 0, 0.16] };
+    return [[0, {}], [0.4, p], [1.3, p], [1.8, {}]]; },
+  yes: () => [[0, {}], ...rep(3, (k) => [[0.2 + k * 0.42, { head: [0.28, 0, 0], neck: [0.1, 0, 0] }], [0.41 + k * 0.42, { head: [-0.05, 0, 0] }]]), [1.6, {}]],
+  no: () => [[0, {}], ...rep(3, (k) => [[0.2 + k * 0.4, { head: [0, 0.38, 0], neck: [0, 0.1, 0] }], [0.4 + k * 0.4, { head: [0, -0.38, 0], neck: [0, -0.1, 0] }]]), [1.6, {}]],
+  cheeks: () => { const p = { leftUpperArm: [0, 0.75, -0.75], rightUpperArm: [0, -0.75, 0.75], leftLowerArm: [0, 2.2, 0], rightLowerArm: [0, -2.2, 0], head: [0.05, 0, 0.12] };
+    return [[0, {}], [0.45, p], [1.0, Object.assign({}, p, { head: [0.05, 0, -0.12] })], [1.6, Object.assign({}, p, { head: [0.05, 0, 0.12] })], [2.2, p], [2.7, {}]]; },
+  facepalm: () => { const p = { rightUpperArm: [0, -0.7, 0.75], rightLowerArm: [0, -2.45, 0], head: [0.3, 0, 0], neck: [0.12, 0, 0], leftUpperArm: AL };
+    return [[0, {}], [0.45, p], [1.0, Object.assign({}, p, { head: [0.3, -0.15, 0] })], [1.5, Object.assign({}, p, { head: [0.3, 0.15, 0] })], [1.9, p], [2.4, {}]]; },
+  dance: () => rep(4, (k) => { const s = k % 2 ? 1 : -1;
+      return [[k * 0.9, { hips: [0, 0.2 * s, 0.08 * s], spine: [0, -0.1 * s, -0.1 * s], head: [0, 0.15 * s, 0.12 * s], leftUpperArm: [0, 0.3, s > 0 ? 0.6 : -0.6], rightUpperArm: [0, -0.3, s > 0 ? 0.6 : -0.6], leftLowerArm: [0, 0.9, 0], rightLowerArm: [0, -0.9, 0] }],
+        [k * 0.9 + 0.45, { hips: [0, 0, 0], spine: [0.05, 0, 0], head: [-0.05, 0, 0], leftUpperArm: [0, 0.3, -0.3], rightUpperArm: [0, -0.3, 0.3], leftLowerArm: [0, 1.2, 0], rightLowerArm: [0, -1.2, 0] }]]; }).concat([[3.8, {}]]),
+  wave1: () => { const up = { rightUpperArm: [0, -0.25, -0.75], rightLowerArm: [0, -0.35, 0.35] }, up2 = { rightUpperArm: [0, -0.25, -0.75], rightLowerArm: [0, -0.35, -0.35] };
+    return [[0, {}], [0.35, up], ...rep(3, (k) => [[0.55 + k * 0.4, up2], [0.75 + k * 0.4, up]]), [2.0, up], [2.4, {}]]; },
+  point: () => { const p = { rightUpperArm: [0, -1.2, 0.35], rightLowerArm: [0, -0.15, 0], head: [-0.05, 0, 0] };
+    return [[0, {}], [0.35, p], [1.6, p], [2.0, {}]]; },
+};
+function synClip(name, vrm, I) {
+  const ks = SYN[name](), bones = new Set();
+  ks.forEach(([, p]) => Object.keys(p).forEach((b) => bones.add(b)));
+  const tracks = [];
+  bones.forEach((bn) => {
+    const node = vrm.humanoid.getNormalizedBoneNode(bn);
+    if (!node) return;
+    const rest = bn === "leftUpperArm" ? AL : bn === "rightUpperArm" ? AR : [0, 0, 0];
+    const times = [], vals = [], e = new THREE.Euler(), q = new THREE.Quaternion();
+    ks.forEach(([t, p]) => { const a = p[bn] || rest; e.set(a[0], I * a[1], I * a[2]); q.setFromEuler(e); times.push(t); vals.push(q.x, q.y, q.z, q.w); });
+    tracks.push(new THREE.QuaternionKeyframeTrack(node.name + ".quaternion", times, vals));
+  });
+  return new THREE.AnimationClip("syn_" + name, ks[ks.length - 1][0], tracks);
+}
 function setRot(o, x, y, z) { o.rotation.set(x, y, z); }
 function addRot(o, x, y, z) { o.rotation.x += x; o.rotation.y += y; o.rotation.z += z; }
 
@@ -123,6 +164,14 @@ function _y(i, e = {}) {
   function clipOf(name) {
     if (!v || !AN.mx) return Promise.resolve(null);
     if (AN.clips[name] && AN.clips[name].vrm === v) return Promise.resolve(AN.clips[name].act);
+    if (SYN[name]) {      // qo'lda yozilgan harakat: fayl yuklanmaydi
+      try {
+        const clip = THREE.AnimationUtils.makeClipAdditive(synClip(name, v, I), 0);   // asosiy harakat ustiga qo'shiladi (oyoq-tana joyida qoladi)
+        const act = AN.mx.clipAction(clip); act.blendMode = THREE.AdditiveAnimationBlendMode; act.syn = !0;
+        AN.clips[name] = { vrm: v, act }; return Promise.resolve(act);
+      }
+      catch (err) { console.warn("SYN:", name, err); return Promise.resolve(null); }
+    }
     return loadVrma(name).then((va) => {
       if (!va || !v || !AN.mx) return null;
       try {
@@ -156,6 +205,11 @@ function _y(i, e = {}) {
     AN.last[name] = now;
     clipOf(name).then((act) => {
       if (!act || !AN.cur) return;
+      if (act.syn) {         // qo'shimcha (additive) harakat: asosiy holat o'chmaydi
+        act.reset().setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = !1; act.setEffectiveWeight(1).fadeIn(0.15).play();
+        AN.busy = act.getClip().duration;
+        return;
+      }
       const back = AN.base || AN.cur, backName = AN.baseName || AN.curName;
       AN.gest = act; const tok = (AN.gtok = (AN.gtok || 0) + 1);
       if (AN.base === act) return;
@@ -176,7 +230,7 @@ function _y(i, e = {}) {
   function startAnims() {
     AN.mx = new THREE.AnimationMixer(v.scene); AN.cur = null; AN.on = !1; AN.busy = 0; AN.clips = {};
     playIdle("idle");
-    setTimeout(() => { ["greet", "talk", "idle2", "idle3", "lookaway", "cheer", "thanks", "dismiss", "crazy", "pose", "vsign", "hello2", "salute", "victory", "bow"].forEach((n, k) => setTimeout(() => loadVrma(n), k * 400)); }, 2500);   // qolganlari fonda, birma-bir
+    setTimeout(() => { ["greet", "talk", "idle2", "idle3", "lookaway", "cheer", "thanks", "dismiss", "crazy", "pose", "vsign", "hello2", "salute", "victory", "bow", "handup", "reach", "showoff", "shoot", "spin", "squat"].forEach((n, k) => setTimeout(() => loadVrma(n), k * 400)); }, 2500);   // qolganlari fonda, birma-bir
   }
   function y() {
     let O = i.clientWidth,
@@ -636,6 +690,7 @@ function _y(i, e = {}) {
         RS = K("rightShoulder");
       !AN.on && LS && (LS.rotation.z = I * LV.sh), !AN.on && RS && (RS.rotation.z = -I * LV.sh);
     }
+    if (AN.manual) for (const bn in AN.manual) { const bo = K(bn); bo && bo.rotation.set(AN.manual[bn][0], I * AN.manual[bn][1], I * AN.manual[bn][2]); }
     v.update(ae), (s.style.opacity = (S.flush * 0.75).toFixed(3));
     let Ue = g.view === "face" ? 1 : 0;
     (r.style.opacity = (Ue * Zt((S.angry - 0.5) * 2, 0, 1)).toFixed(3)),
@@ -696,7 +751,7 @@ function _y(i, e = {}) {
           ? (playOnce(Math.random() < 0.5 ? "greet" : "hello2") || playOnce("greet") || (g.wave = 1.8))
           : O === "nod" && Math.random() < 0.5 && playOnce(["vsign", "cheer", "thanks", "victory"][Math.floor(Math.random() * 4)])
           ? 0
-          : ["cheer", "victory", "thanks", "salute", "dismiss", "crazy", "handup", "reach", "lookaway", "pose", "vsign", "hello2", "greet"].indexOf(O) >= 0
+          : ["cheer", "victory", "thanks", "salute", "dismiss", "crazy", "handup", "reach", "lookaway", "pose", "vsign", "hello2", "greet", "showoff", "shoot", "spin", "squat", "bow"].indexOf(O) >= 0 || SYN[O]
           ? playOnce(O, !0)
           : O === "bow"
           ? playOnce("bow")
@@ -714,7 +769,9 @@ function _y(i, e = {}) {
       },
       dbg: g,
       anim: () => (AN.on ? AN.curName : "") + (AN.busy > 0 ? "+gest" : ""),
-      play: (n) => playOnce(n),
+      play: (n) => playOnce(n, !0),
+      pose: (o) => { AN.manual = o || null; },
+      wp: (bn) => { const bo = K(bn); if (!bo) return null; const w = new b(); bo.getWorldPosition(w); const q = w.clone().project(h); return { x: +w.x.toFixed(3), y: +w.y.toFixed(3), z: +w.z.toFixed(3), sx: +((q.x + 1) / 2).toFixed(2), sy: +((1 - q.y) / 2).toFixed(2), I: I }; },
       // Talking Tom: ustozga tegilganda (x, y: 0..1, ekran bo'yicha). Qaytaradi: "head" | "body" | ""
       poke(px, py) {
         if (!v) return "";
@@ -729,10 +786,10 @@ function _y(i, e = {}) {
         AN.pk = (AN.pk || []).filter((x) => t - x < 3500); AN.pk.push(t);
         if (AN.pk.length >= 5) { AN.pk = []; J("angry"); setTimeout(() => J("idle"), 1800); playOnce("dismiss", !0) || playOnce("crazy", !0); return part; }
         if (part === "head") {
-          const o = [["laugh", "lookaway"], ["happy", "thanks"], ["laugh", "pose"], ["happy", "vsign"]][AN.pkh = ((AN.pkh || 0) + 1) % 4];
+          const o = [["laugh", "lookaway"], ["happy", "cheeks"], ["laugh", "pose"], ["happy", "vsign"], ["laugh", "shoot"], ["happy", "thanks"]][AN.pkh = ((AN.pkh || 0) + 1) % 6];
           J(o[0]); setTimeout(() => J("idle"), 1600); playOnce(o[1], !0) || (g.tilt = 1.4);
         } else {
-          const o = [["surprised", "crazy"], ["laugh", "cheer"], ["happy", "salute"], ["surprised", "dismiss"]][AN.pkb = ((AN.pkb || 0) + 1) % 4];
+          const o = [["surprised", "crazy"], ["laugh", "cheer"], ["happy", "salute"], ["surprised", "facepalm"], ["laugh", "spin"], ["happy", "dance"], ["surprised", "shrug"]][AN.pkb = ((AN.pkb || 0) + 1) % 7];
           J(o[0] === "surprised" ? "happy" : o[0]); g.intro = 1; setTimeout(() => J("idle"), 1600); playOnce(o[1], !0) || (g.nod = 1);
         }
         return part;
