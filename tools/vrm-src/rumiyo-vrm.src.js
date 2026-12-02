@@ -264,7 +264,7 @@ function _y(i, e = {}) {
     return !0;
   }
   function startAnims() {
-    AN.mx = new THREE.AnimationMixer(v.scene); AN.cur = null; AN.on = !1; AN.busy = 0; AN.clips = {};
+    AN.mx = new THREE.AnimationMixer(v.scene); AN.sq = null; AN.cur = null; AN.on = !1; AN.busy = 0; AN.clips = {};
     playIdle("idle");
     setTimeout(() => { ["greet", "talk", "idle2", "idle3", "lookaway", "cheer", "thanks", "dismiss", "crazy", "pose", "vsign", "hello2", "salute", "victory", "bow", "handup", "reach", "showoff", "shoot", "spin", "squat"].forEach((n, k) => setTimeout(() => loadVrma(n), k * 400)); }, 2500);   // qolganlari fonda, birma-bir
   }
@@ -353,6 +353,10 @@ function _y(i, e = {}) {
                 ),
                 l: new b(w, Ve, 0),
               }),
+              (E.half = {      // gapirganda: boshdan sonning o'rtasigacha (yuz va og'iz kattaroq ko'rinadi, qo'llar ham ko'rinadi)
+                p: new b(w, Pe.max.y - Qe * 0.3, (Qe * 0.66 * 0.5) / Math.tan(at.degToRad(12))),
+                l: new b(w, Pe.max.y - Qe * 0.31, 0),
+              }),
               g.view === "bust" && C(),
               E.cp.copy(E[g.view].p),
               E.cl.copy(E[g.view].l),
@@ -397,7 +401,7 @@ function _y(i, e = {}) {
         let Q = (g.buf[ee] - 128) / 128;
         O += Q * Q;
       }
-      return Zt(Math.sqrt(O / g.buf.length) * 4.2, 0, 1);
+      return Zt(Math.sqrt(O / g.buf.length) * 6.5, 0, 1);
     }
     if (g.talking) {
       let O = (performance.now() - g.t0) / 1e3;
@@ -584,14 +588,23 @@ function _y(i, e = {}) {
     let Qe = g.intro > 0 ? Math.sin(Math.min(1, g.intro / 1) * Math.PI) : 0;
     if ((g.view === "bust" && C(), E[g.view])) {
       let Ie = 1 - Math.exp(-ae * 5);
-      E.cp.lerp(E[g.view].p, Ie),
-        E.cl.lerp(E[g.view].l, Ie),
+      g.tz = g.tz || 0; g.tzT = g.tzT || 0;
+      g.talking ? (g.tzT = 1.6) : (g.tzT = Math.max(0, g.tzT - ae));   // gap tugagach 1.6 s kutib, keyin qaytadi
+      g.tz += ((g.view === "body" && g.zoomTalk && E.half && g.tzT > 0 ? 1 : 0) - g.tz) * (1 - Math.exp(-ae * 1.8));
+      let tp = E[g.view].p, tl = E[g.view].l;
+      if (g.tz > 0.001 && E.half) { tp = (g._tp || (g._tp = new b())).copy(tp).lerp(E.half.p, g.tz); tl = (g._tl || (g._tl = new b())).copy(tl).lerp(E.half.l, g.tz); }
+      E.cp.lerp(tp, Ie),
+        E.cl.lerp(tl, Ie),
         h.position.copy(E.cp),
         h.lookAt(E.cl);
     }
     if (AN.mx) {
-      for (const nm of ["neck", "head", "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm"]) { const bn = K(nm); bn && bn.quaternion.identity(); }
+      // three.js mikseri qiymat o'zgarmasa suyakka yozmaydi: identity() bilan tozalasak, harakat "qotgan" paytlarda qo'llar T-pozaga ketib qolardi.
+      // Shuning uchun oldingi kadrdagi mikser natijasini qaytaramiz, keyin mikser yangilaydi va natijani saqlaymiz.
+      const AB = ["neck", "head", "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm"], sq = AN.sq || (AN.sq = {});
+      for (const nm of AB) { const bn = K(nm); bn && (sq[nm] ? bn.quaternion.copy(sq[nm]) : bn.quaternion.identity()); }
       AN.mx.update(ae);
+      for (const nm of AB) { const bn = K(nm); bn && (sq[nm] || (sq[nm] = bn.quaternion.clone())).copy(bn.quaternion); }
       AN.busy > 0 && (AN.busy = Math.max(0, AN.busy - ae));
       const spk = g.lvl > 0.05;
       AN.spk = spk ? Math.min(2, (AN.spk || 0) + ae) : Math.max(-2, (AN.spk || 0) - ae * 1.2);
@@ -610,7 +623,7 @@ function _y(i, e = {}) {
     }
     let Ve = X();
     g.lvl += (Ve - g.lvl) * (1 - Math.exp(-ae * 22));
-    let Ze = g.lvl * 1.1;
+    let Ze = g.lvl * 1.3;
     S.bob > 0.8 &&
       g.emo === "laugh" &&
       (Ze = 0.45 + 0.4 * Math.abs(Math.sin(he * 16))),
@@ -820,8 +833,9 @@ function _y(i, e = {}) {
       quality() {
         return c;
       },
-      setView(O) {
+      setView(O, zt) {
         (O === "body" || O === "face" || O === "bust") && (g.view = O);
+        g.zoomTalk = !!zt;
       },
       dbg: g,
       anim: () => (AN.on ? AN.curName : "") + (AN.busy > 0 ? "+gest" : ""),

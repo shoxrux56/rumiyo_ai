@@ -19,7 +19,7 @@
 })();
 </script>
 <link rel="preconnect" href="https://shoxrux56.github.io" crossorigin>
-<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=13" as="script" crossorigin>
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=14" as="script" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/ustoz-f1.vrm?v=3" as="fetch" crossorigin>
 <style>
 :root{--bg:#fff7ee;--bg2:#ffe9d2;--surf:#ffffff;--line:#f0d9c0;--tx:#2a1a10;--mut:#8a6a52;--acc:#e8590c;--acc2:#ffb703;--me:#fde3c8;--ok:#2b8a3e}
@@ -264,8 +264,8 @@ body.stage #b-mic{width:64px;height:64px}
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <!-- 3D ustoz GitHub Pages'dan (server yuklanmaydi); u ochilmasa, Render'dagi nusxasi -->
-<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=13" crossorigin></script>
-<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=13"><\/script>'); }</script>
+<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=14" crossorigin></script>
+<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=14"><\/script>'); }</script>
 <script>
 (function () {
   "use strict";
@@ -475,7 +475,7 @@ body.stage #b-mic{width:64px;height:64px}
       analyser: function (a) { st.ana = a || null; cur.analyser(a); }, enter: function () { cur.enter(); },
       react: function (n) { if (cur.react) cur.react(n); },
       poke: function (x, y) { return cur.poke ? cur.poke(x, y) : ""; },
-      view: function (v) { if (cur.setView) { cur.setView(v); return true; } return false; },
+      view: function (v, z) { if (cur.setView) { cur.setView(v, z); return true; } return false; },
       model: function (u, fr) { if (!cur.setModel) { if (u !== curUrl) { curUrl = u; useSvg(); } return; } if (cur.setModel) { cur.friendly(fr); if (u !== curUrl) { curUrl = u; clearTimeout(mt); mt = setTimeout(function () { try { cur.setModel(u); } catch (e) {} }, 180); } } },
       lite: function () { useSvg(); }
     };
@@ -597,7 +597,7 @@ body.stage #b-mic{width:64px;height:64px}
   function stageOn() { return document.body.classList.contains("stage"); }
   function applyView(screen) {
     var chat = screen === "s-chat", v = chat ? "body" : (screen === "s-hello" ? "body" : "face");
-    var ok = avC.view(v);
+    var ok = avC.view(v, chat);   // suhbatda gapirganda kamera yaqinlashadi: og'iz va yuz ifodasi ko'rinadi
     $("av").classList.toggle("body", ok && v === "body" && screen !== "s-hello");
     document.body.classList.toggle("stage", chat && viewMode === "stage");
     $("b-view").textContent = viewMode === "stage" ? "🪟" : "🎬"; $("b-view").title = viewMode === "stage" ? "Kichik ko'rinish" : "To'liq ekran";
@@ -644,6 +644,15 @@ body.stage #b-mic{width:64px;height:64px}
       : /\b(voy+|wow|oo+h*|ey|haa+|nahotki|rostdanmi)\b|!!|ничего себе|неужели/i.test(t) ? pick(["wow", "wow", "surprise", "facepalm"])
       : /\?/.test(t) ? pick(["tilt", "handup", "think", "tilt"]) : "";
     if (n) { lastReact = now; avC.react(n); }
+  }
+  // harakat Rumiyo shu so'zni AYTAYOTGAN paytda chiqsin: matn ovozdan oldin keladi, shuning uchun navbatdagi ovoz o'ynalgunicha kutamiz
+  function reactSync(L, t) {
+    L.rx = (L.rx || "") + (t || "");
+    var end = /[\s.,!?\u2026]$/.test(L.rx) ? L.rx.length : L.rx.search(/[\s.,!?\u2026][^\s.,!?\u2026]*$/);   // faqat to'liq aytilgan so'zlar
+    if (end <= (L.rxp || 0)) return;
+    var from = L.rx.lastIndexOf(" ", Math.max(0, (L.rxp || 0) - 2)), seg = L.rx.slice(from > 0 ? from : 0, end); L.rxp = end;   // oldingi so'z bilan: "yaxshi ko'raman" kabi ikki so'zlilar ham topiladi
+    var d = 0; try { d = Math.max(0, (L.next || 0) - L.pctx.currentTime - 0.7) * 1000; } catch (e) {}
+    setTimeout(function () { if (!L.closed) reactFrom(seg); }, Math.min(d, 8000));
   }
   function setAv(n) {
     if (n === "angry_start") n = "angry";
@@ -878,9 +887,9 @@ body.stage #b-mic{width:64px;height:64px}
       }
       if (o.t === "ready") { L.ready = true; L.ptt = o.ptt !== false; setLeft(o.left); $("b-mic").disabled = false; if (L.ptt) { micUI("idle"); state("Rumiyo salom beryapti… gapirmoqchi bo'lsangiz tugmani bosing"); } else { L.aiTurn = true; L.aiT = Date.now(); micUI("wait"); state("Rumiyo gapiryapti… u tugagach mikrofon o'zi ochiladi"); } }
       else if (o.t === "in") { if (!L.curMe) L.curMe = mkBubble("me"); L.curMe.textContent += o.text; L.curAi = null; $("log").scrollTop = 1e9; }
-      else if (o.t === "out") { reactFrom(o.text); if (!L.curAi) L.curAi = mkBubble("ai"); L.curAi.textContent += o.text; L.curMe = null; $("log").scrollTop = 1e9; L.outText = (L.outText || "") + o.text; var mo = moodFrom(L.outText); if (mo !== "speak") L.mood = mo; if (L.srcs.length) setAv(L.mood || "speak"); }
+      else if (o.t === "out") { reactSync(L, o.text); if (!L.curAi) L.curAi = mkBubble("ai"); L.curAi.textContent += o.text; L.curMe = null; $("log").scrollTop = 1e9; L.outText = (L.outText || "") + o.text; var mo = moodFrom(L.outText); if (mo !== "speak") L.mood = mo; if (L.srcs.length) setAv(L.mood || "speak"); }
       else if (o.t === "int") { liveStopPlay(L); L.aiTurn = false; L.curAi = null; }
-      else if (o.t === "turn") { L.curMe = null; L.curAi = null; L.outText = ""; L.mood = "speak"; L.aiTurn = false; setTimeout(function () { micWatch(L); }, 900); if (L.ptt && !L.talking) { micUI("idle"); state("Sizning navbatingiz: tugmani bosib gapiring"); } }
+      else if (o.t === "turn") { L.curMe = null; L.curAi = null; L.outText = ""; L.rx = ""; L.rxp = 0; L.mood = "speak"; L.aiTurn = false; setTimeout(function () { micWatch(L); }, 900); if (L.ptt && !L.talking) { micUI("idle"); state("Sizning navbatingiz: tugmani bosib gapiring"); } }
       else if (o.t === "left") { setLeft(o.left); }
       else if (o.t === "lesson_btn") { showLessonBtn(); }
       else if (o.t === "later") { setTimeout(function () { liveCleanup(); finish({ later: true, cta: "Mayli, ertaga ko'rishamiz! Dars vaqti kelganda bot sizga yozadi 👋" }); }, 7000); }
