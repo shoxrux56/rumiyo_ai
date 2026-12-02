@@ -951,7 +951,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     try { avC.react("pointdown"); setTimeout(function () { try { avC.react("nod"); } catch (e) {} }, 1800); } catch (e) {}
     var tb = document.querySelector('#tabs [data-t=les]'); if (!tb || $("lesarrow")) return;
     var r = tb.getBoundingClientRect(), a = document.createElement("div"); a.id = "lesarrow";
-    a.innerHTML = '<span>Darslar shu yerda!</span><i>👇</i>';
+    a.innerHTML = '<span>' + (EN ? "Darslar bo'limiga kiring" : "Darslar bo'limiga kiring") + '</span><i>👇</i>';
     a.style.left = Math.round(r.left + r.width / 2) + "px"; a.style.bottom = Math.round(window.innerHeight - r.top + 4) + "px";
     document.body.appendChild(a); tb.classList.add("glow");
     function off() { if (a.parentNode) a.parentNode.removeChild(a); tb.classList.remove("glow"); }
@@ -1155,7 +1155,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
   function greetedLocal() { try { return !!localStorage.getItem(gKey()); } catch (e) { return false; } }
   function cameBack() {
     GREETED = true;
-    var tp = $("h-topic"); if (tp) tp.textContent = EN ? "Lesson first, then we talk! 😉 Tap «Darslar» below." : "Avval dars, keyin suhbat! 😉 Pastdagi «Darslar»ni bosing.";
+    var tp = $("h-topic"); if (tp) tp.textContent = "Bugun salomlashdik 😊 Endi darsni tugating, keyin suhbatlashamiz! Pastdagi «Darslar» bo'limiga kiring.";
     var hs = document.querySelector("#s-hello .state"); if (hs) hs.style.visibility = "hidden";
     setTimeout(pointToLessons, 1600);
   }
