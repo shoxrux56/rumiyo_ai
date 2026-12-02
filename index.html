@@ -19,7 +19,7 @@
 })();
 </script>
 <link rel="preconnect" href="https://shoxrux56.github.io" crossorigin>
-<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=16" as="script" crossorigin>
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=17" as="script" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/ustoz-f1.vrm?v=3" as="fetch" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/bg-room.webp" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -410,8 +410,8 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <!-- 3D ustoz GitHub Pages'dan (server yuklanmaydi); u ochilmasa, Render'dagi nusxasi -->
-<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=16" crossorigin></script>
-<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=16"><\/script>'); }</script>
+<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=17" crossorigin></script>
+<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=17"><\/script>'); }</script>
 <script>
 (function () {
   "use strict";
@@ -497,7 +497,9 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
     if (id === "s-hello") { var mid = $("s-hello").querySelector(".mid"); mid.insertBefore(holder, mid.firstChild); avC.enter(); }
     else if (id === "s-chat") { $("s-chat").querySelector(".bar").insertAdjacentElement("afterend", holder); avC.enter(); }
     document.body.classList.toggle("hs", id === "s-hello");
-    applyView(id); }
+    curScr = id; applyView(id); }
+  var curScr = "", rzT = 0;
+  window.addEventListener("resize", function () { clearTimeout(rzT); rzT = setTimeout(function () { if (curScr === "s-hello" || curScr === "s-chat") applyView(curScr); }, 250); });
   function state(t) { $("state").textContent = t; }
   function fmt(s) { s = Math.max(0, s | 0); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
   function setLeft(s) { left = s; $("left").textContent = fmt(s); }
@@ -745,8 +747,9 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
   function stageOn() { return document.body.classList.contains("stage"); }
   function applyView(screen) {
     var chat = screen === "s-chat", v = chat ? "body" : (screen === "s-hello" ? "body" : "face");
+    if (v === "body" && window.innerHeight < 640) v = "half";     // past oyna (Telegram kompyuter, kichik telefon): yuz kattaroq ko'rinsin
     var ok = avC.view(v, chat);   // suhbatda gapirganda kamera yaqinlashadi: og'iz va yuz ifodasi ko'rinadi
-    $("av").classList.toggle("body", ok && v === "body" && screen !== "s-hello");
+    $("av").classList.toggle("body", ok && (v === "body" || v === "half") && screen !== "s-hello");
     document.body.classList.toggle("stage", chat && viewMode === "stage");
     $("b-view").textContent = viewMode === "stage" ? "🪟" : "🎬"; $("b-view").title = viewMode === "stage" ? "Kichik ko'rinish" : "To'liq ekran";
     $("b-hist").hidden = !(chat && viewMode === "stage");

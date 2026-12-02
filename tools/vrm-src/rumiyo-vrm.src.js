@@ -867,7 +867,7 @@ function _y(i, e = {}) {
         return c;
       },
       setView(O, zt) {
-        (O === "body" || O === "face" || O === "bust") && (g.view = O);
+        (O === "body" || O === "face" || O === "bust" || O === "half") && (g.view = O);   // half: boshdan son o'rtasigacha (kichik ekranlarda yuz yaxshi ko'rinadi)
         g.zoomTalk = !!zt;
       },
       dbg: g,
