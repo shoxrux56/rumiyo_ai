@@ -58,6 +58,32 @@ function synClip(name, vrm, I) {
   });
   return new THREE.AnimationClip("syn_" + name, ks[ks.length - 1][0], tracks);
 }
+
+// ---------- Yuz ifodalari: ko'z qisish, til chiqarish, uyalib qizarish, hayratda ko'zni katta ochish ----------
+const FACE_OFF = { mouth: [0, -0.002, 0.1], cheekL: [0.032, 0.033, 0.094], cheekR: [-0.032, 0.033, 0.094] };
+function cheekTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
+  const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, "rgba(255,80,110,.95)"); gr.addColorStop(0.55, "rgba(255,105,130,.55)"); gr.addColorStop(1, "rgba(255,120,140,0)");
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  x.strokeStyle = "rgba(255,255,255,.55)"; x.lineWidth = 2; for (let k = 0; k < 3; k++) { x.beginPath(); x.moveTo(20 + k * 9, 40); x.lineTo(26 + k * 9, 26); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function makeFaceFx(vrm) {
+  const head = vrm.humanoid.getRawBoneNode("head");
+  if (!head) return null;
+  vrm.scene.updateMatrixWorld(!0);
+  const H = new THREE.Vector3(); head.getWorldPosition(H);
+  const put = (obj, off) => { const w = H.clone().add(new THREE.Vector3(off[0], off[1], off[2])); head.add(obj); obj.position.copy(head.worldToLocal(w)); const q = new THREE.Quaternion(); head.getWorldQuaternion(q); obj.quaternion.copy(q.invert()); };
+  const tex = cheekTex();
+  const cheeks = ["cheekL", "cheekR"].map((k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.046, 0.03), new THREE.MeshBasicMaterial({ map: tex, transparent: !0, opacity: 0, depthWrite: !1 }));
+    m.renderOrder = 5; put(m, FACE_OFF[k]); m.visible = !1; return m;
+  });
+  const tg = new THREE.Mesh(new THREE.SphereGeometry(0.013, 16, 10), new THREE.MeshStandardMaterial({ color: 0xff5f7e, roughness: 0.45 }));
+  tg.scale.set(1, 0.42, 1.25); const tw = new THREE.Group(); tw.add(tg); put(tw, FACE_OFF.mouth); tw.visible = !1;
+  return { cheeks, tongue: tw, tg };
+}
+const fxEnv = (f) => (f ? Math.min(1, f.t / 0.15, Math.max(0, f.T - f.t) / 0.25) : 0);
 function setRot(o, x, y, z) { o.rotation.set(x, y, z); }
 function addRot(o, x, y, z) { o.rotation.x += x; o.rotation.y += y; o.rotation.z += z; }
 
@@ -145,6 +171,7 @@ function _y(i, e = {}) {
       cp: new b(),
       cl: new b(),
     };
+  const FX = { o: null };       // yuz ifodalari: { wink|tongue|blush|wow: {t, T} }
   // ---------- VRMA (haqiqiy harakat yozuvlari) qatlami ----------
   let AN = {
     on: !1, mx: null, idle: [], cur: null, curName: "", busy: 0, idleT: 18,
@@ -330,6 +357,7 @@ function _y(i, e = {}) {
               (se = 0),
               (ie = 0),
               i.classList.add("vrm-ready"),
+              (FX.o = (() => { try { return makeFaceFx(v); } catch (err) { console.warn("FX:", err); return null; } })()),
               startAnims();
           } catch (ae) {
             console.warn("VRM:", ae),
@@ -565,7 +593,8 @@ function _y(i, e = {}) {
         if (AN.idleT <= 0) {
           AN.idleT = 14 + Math.random() * 14;
           const r = Math.random();
-          if (r < 0.3) playOnce("lookaway");
+          if (r < 0.12) FX.wink = { t: 0, T: 0.9 };
+          else if (r < 0.3) playOnce("lookaway");
           else { const nx = ["idle", "idle2", "idle3"].filter((x) => x !== AN.baseName)[Math.random() < 0.5 ? 0 : 1]; AN.rest = nx; playIdle(nx); }
         }
       }
@@ -596,7 +625,24 @@ function _y(i, e = {}) {
           (g.nextBlink =
             Math.random() < 0.22 ? 0.28 : 1.6 + Math.random() * 3.8)));
     let We = g.blink > 0 ? (g.blink < 1 ? g.blink : 2 - g.blink) : 0;
-    U.setValue("blink", S.happy > 0.7 ? 0.6 : We),
+    U.setValue("blink", S.happy > 0.7 ? 0.6 : We);
+    for (const k of ["wink", "tongue", "blush", "wow", "xd"]) if (FX[k]) { FX[k].t += ae; if (FX[k].t >= FX[k].T) FX[k] = null; }
+    {
+      const ew = fxEnv(FX.wink), et = fxEnv(FX.tongue), eb = fxEnv(FX.blush), eo = fxEnv(FX.wow), ex = fxEnv(FX.xd);
+      if (ew > 0) { U.setValue("blink", 0); U.setValue(I < 0 ? "blinkLeft" : "blinkRight", ew); U.setValue("happy", Math.max(S.happy, 0.45 * ew)); }
+      else { U.setValue("blinkLeft", 0); U.setValue("blinkRight", 0); }
+      if (U.getExpression) { eo <= 0 && U.getExpression("Surprised") && U.setValue("Surprised", 0); U.getExpression("Extra") && U.setValue("Extra", ex); }
+      if (ex > 0) { U.setValue("blink", 0); U.setValue("aa", Math.max(g.open * 0.75, 0.55 * ex)); }
+      if (eo > 0) { U.getExpression && U.getExpression("Surprised") && U.setValue("Surprised", eo); 
+        U.setValue("surprised", Math.max(S.surprised || 0, eo)); U.setValue("oh", Math.max(g.open * 0.45, 0.55 * eo)); U.setValue("blink", 0); }
+      if (et > 0) { U.setValue("aa", Math.max(g.open * 0.75, 0.3 * et)); U.setValue("happy", Math.max(S.happy, 0.6 * et)); }
+      if (FX.o) {
+        FX.o.tongue.visible = et > 0.01; FX.o.tg.position.set(0, -0.009 * et, 0.024 * et); FX.o.tg.scale.set(et, 0.45 * et, 1.5 * et);
+        FX.o.cheeks.forEach((c) => { c.visible = eb > 0.01; c.material.opacity = eb; });
+      }
+      if (eb > 0) U.setValue("relaxed", Math.max(S.relaxed || 0, 0.5 * eb));
+    }
+    0,
       (g.look.x += (g.lookT.x - g.look.x) * (1 - Math.exp(-ae * 8))),
       (g.look.y += (g.lookT.y - g.look.y) * (1 - Math.exp(-ae * 8))),
       _.position.set(
@@ -747,6 +793,7 @@ function _y(i, e = {}) {
         g.friendly = !!O;
       },
       react(O) {
+        if (["wink", "tongue", "blush", "wow", "xd"].indexOf(O) >= 0) { FX[O] = { t: 0, T: { wink: 0.9, tongue: 1.6, blush: 2.8, wow: 1.6, xd: 1.4 }[O] }; O === "blush" && (g.lookT.y = -0.25); return; }
         O === "wave"
           ? (playOnce(Math.random() < 0.5 ? "greet" : "hello2") || playOnce("greet") || (g.wave = 1.8))
           : O === "nod" && Math.random() < 0.5 && playOnce(["vsign", "cheer", "thanks", "victory"][Math.floor(Math.random() * 4)])
@@ -771,6 +818,11 @@ function _y(i, e = {}) {
       anim: () => (AN.on ? AN.curName : "") + (AN.busy > 0 ? "+gest" : ""),
       play: (n) => playOnce(n, !0),
       pose: (o) => { AN.manual = o || null; },
+      fxbig: (k) => { if (!FX.o) return; FX.o.cheeks.forEach((c) => { c.scale.setScalar(k); }); FX.o.tg.parent.scale.setScalar(k); },
+      exprs: () => (v && v.expressionManager ? v.expressionManager.expressions.map((x) => x.expressionName) : []),
+      fxdbg: () => { if (!FX.o) return null; const f = (o) => { const w = new b(); o.getWorldPosition(w); const q = w.clone().project(h); return [+w.x.toFixed(3), +w.y.toFixed(3), +w.z.toFixed(3), +((q.x + 1) / 2).toFixed(2), +((1 - q.y) / 2).toFixed(2)]; };
+        return { cL: f(FX.o.cheeks[0]), cR: f(FX.o.cheeks[1]), t: f(FX.o.tg), head: f(K("head")), cam: [h.position.x, h.position.y, h.position.z].map((x) => +x.toFixed(2)) }; },
+      face(n, sec) { if (["wink", "tongue", "blush", "wow", "xd"].indexOf(n) < 0) return !1; FX[n] = { t: 0, T: sec || { wink: 0.9, tongue: 1.6, blush: 2.8, wow: 1.6, xd: 1.4 }[n] }; n === "blush" && (g.lookT.y = -0.25); return !0; },
       wp: (bn) => { const bo = K(bn); if (!bo) return null; const w = new b(); bo.getWorldPosition(w); const q = w.clone().project(h); return { x: +w.x.toFixed(3), y: +w.y.toFixed(3), z: +w.z.toFixed(3), sx: +((q.x + 1) / 2).toFixed(2), sy: +((1 - q.y) / 2).toFixed(2), I: I }; },
       // Talking Tom: ustozga tegilganda (x, y: 0..1, ekran bo'yicha). Qaytaradi: "head" | "body" | ""
       poke(px, py) {
@@ -784,13 +836,15 @@ function _y(i, e = {}) {
         if (!part) return "";
         const t = performance.now();
         AN.pk = (AN.pk || []).filter((x) => t - x < 3500); AN.pk.push(t);
-        if (AN.pk.length >= 5) { AN.pk = []; J("angry"); setTimeout(() => J("idle"), 1800); playOnce("dismiss", !0) || playOnce("crazy", !0); return part; }
+        if (AN.pk.length >= 5) { AN.pk = []; FX.xd = { t: 0, T: 1.4 }; J("angry"); setTimeout(() => J("idle"), 1800); playOnce("dismiss", !0) || playOnce("crazy", !0); return part; }
         if (part === "head") {
           const o = [["laugh", "lookaway"], ["happy", "cheeks"], ["laugh", "pose"], ["happy", "vsign"], ["laugh", "shoot"], ["happy", "thanks"]][AN.pkh = ((AN.pkh || 0) + 1) % 6];
           J(o[0]); setTimeout(() => J("idle"), 1600); playOnce(o[1], !0) || (g.tilt = 1.4);
+          const fh = ["blush", "wink", "tongue", "blush", "xd", "wink"][AN.pkh]; FX[fh] = { t: 0, T: { wink: 0.9, tongue: 1.6, blush: 2.8, xd: 1.4 }[fh] };
         } else {
           const o = [["surprised", "crazy"], ["laugh", "cheer"], ["happy", "salute"], ["surprised", "facepalm"], ["laugh", "spin"], ["happy", "dance"], ["surprised", "shrug"]][AN.pkb = ((AN.pkb || 0) + 1) % 7];
           J(o[0] === "surprised" ? "happy" : o[0]); g.intro = 1; setTimeout(() => J("idle"), 1600); playOnce(o[1], !0) || (g.nod = 1);
+          const fb = ["wow", "xd", "wink", "wow", "tongue", "wink", "wow"][AN.pkb]; FX[fb] = { t: 0, T: { wink: 0.9, tongue: 1.6, wow: 1.6, xd: 1.4 }[fb] };
         }
         return part;
       },
