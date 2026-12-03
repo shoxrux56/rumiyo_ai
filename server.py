@@ -2587,7 +2587,9 @@ async def tts_live(text, voice=None):
     voice = voice or DAILY_VOICE_NAME or persona_voice("f", "friendly")
     sysmsg = ("You are Rumiyo, a young Uzbek woman teacher with a very sweet, warm, cheerful voice. "
               "When the user gives you a text, SAY IT ALOUD EXACTLY, word for word, in natural Uzbek, smiling, affectionate and playful, "
-              "with lively intonation and a soft little laugh where it fits. Do not add, translate, explain or repeat anything.")
+              "with lively intonation and a soft little laugh where it fits. Speak while SMILING, like a playful friend who is enjoying the joke. "
+              "Where the text has \"hi-hi\", \"ha-ha\" or \"voy\", really LAUGH naturally for a moment (a real giggle, do not read the letters), "
+              "and let the funny parts sound funny. Do not add, translate, explain or repeat anything.")
     async with aiohttp.ClientSession() as http:
         op = await live_open(http, sysmsg, voice=voice)
         if not op:
