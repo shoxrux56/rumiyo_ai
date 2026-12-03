@@ -69,6 +69,7 @@ db.execute("CREATE TABLE IF NOT EXISTS sess(user_id INTEGER, day TEXT, PRIMARY K
 db.execute("CREATE TABLE IF NOT EXISTS pres(id INTEGER PRIMARY KEY AUTOINCREMENT, u INTEGER, level TEXT, raw TEXT, later INTEGER DEFAULT 0, decided INTEGER DEFAULT 0, ts INTEGER)")
 db.execute("CREATE TABLE IF NOT EXISTS wweak(id INTEGER PRIMARY KEY AUTOINCREMENT, u INTEGER, correct INTEGER, total INTEGER, weak TEXT, ts INTEGER)")
 db.execute("CREATE TABLE IF NOT EXISTS lres(id INTEGER PRIMARY KEY AUTOINCREMENT, u INTEGER, lid INTEGER, s INTEGER, n INTEGER, ts INTEGER)")
+db.execute("CREATE TABLE IF NOT EXISTS mbank(id INTEGER PRIMARY KEY AUTOINCREMENT, u INTEGER, lg TEXT, ru TEXT, uz TEXT, ts INTEGER, st INTEGER DEFAULT 0, due INTEGER DEFAULT 0, lap INTEGER DEFAULT 0)")   # suhbatda tuzatilgan xatolar -> trenerdagi takrorlash
 try:
     db.execute("ALTER TABLE lres ADD COLUMN w TEXT")      # testda xato qilingan gaplar (JSON ro'yxat)
 except sqlite3.OperationalError:
@@ -742,6 +743,100 @@ async def update_notes(uid, hist):
         db.execute("INSERT INTO notes(user_id, text, ts) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET text=excluded.text, ts=excluded.ts",
                    (uid, txt, int(time.time())))
         db.commit()
+
+
+def dnum():
+    return datetime.now(TZ).date().toordinal()
+
+
+def _mbk(x):
+    return re.sub(r"[^\w]+", " ", (x or "").casefold()).strip()
+
+
+async def bank_mistakes(uid, lang, turns):
+    """Suhbatda Rumiyo tuzatgan xatolar trenerdagi takrorlashga jim qo'shiladi (o'quvchi alohida narsa sezmaydi)."""
+    if sum(1 for w, _ in turns if w == "u") < 2:
+        return
+    tl = "English" if lang == "en" else "Russian"
+    convo = "\n".join(("L: " if w == "u" else "T: ") + t[:240] for w, t in turns[-30:])
+    try:
+        txt = await llm([{"role": "system", "content": (
+            "From this voice lesson transcript (L = learner, T = tutor), find the places where the LEARNER said a %s word or sentence WRONG "
+            "(wrong word, form, grammar or pronunciation) and the TUTOR gave the correct %s version. Output ONLY a JSON array, max 4 items: "
+            "[{\"t\": \"the correct %s phrase, 1-8 words\", \"uz\": \"its Uzbek translation\"}]. Only corrections the tutor really made; "
+            "no Uzbek inside t; invent nothing. If there are none, output []." % (tl, tl, tl))},
+            {"role": "user", "content": convo}], 0.1)
+    except Exception:
+        return
+    m = re.search(r"\[.*\]", txt or "", re.S)
+    try:
+        arr = json.loads(m.group(0)) if m else []
+    except ValueError:
+        return
+    have = {_mbk(r[1]): r[0] for r in db.execute("SELECT id, ru FROM mbank WHERE u=? AND lg=?", (uid, lang))}
+    d = dnum()
+    for o in arr[:4]:
+        if not isinstance(o, dict):
+            continue
+        t, uz = str(o.get("t") or "").strip()[:80], str(o.get("uz") or "").strip()[:100]
+        if not t or not uz or len(t.split()) > 10:
+            continue
+        if (lang == "en" and (re.search(r"[а-яё]", t, re.I) or not re.search(r"[a-z]", t, re.I))) or (lang != "en" and not re.search(r"[а-яё]", t, re.I)):
+            continue
+        k = _mbk(t)
+        if k in have:      # yana shu xato: boshidan takrorlanadi
+            db.execute("UPDATE mbank SET st=0, due=?, lap=lap+1 WHERE id=?", (d + 1, have[k]))
+        else:
+            db.execute("INSERT INTO mbank(u, lg, ru, uz, ts, st, due) VALUES(?,?,?,?,?,0,?)", (uid, lang, t, uz, int(time.time()), d + 1))
+            have[k] = -1
+    db.commit()
+
+
+def mb_facts(uid, lang):
+    rows = db.execute("SELECT ru FROM mbank WHERE u=? AND lg=? AND st<3 ORDER BY ts DESC LIMIT 3", (uid, lang)).fetchall()
+    if not rows:
+        return ""
+    return ("\nQUIET REVIEW: in earlier talks the learner got these wrong (correct form): " + " | ".join(r[0] for r in rows) +
+            ". When it fits naturally, make them say ONE or TWO of these again (ask something whose answer is that phrase). "
+            "Never mention a list, earlier mistakes or that you remember them.\n")
+
+
+def _cors(r):
+    r.headers["Access-Control-Allow-Origin"] = "*"
+    return r
+
+
+async def mb_get(request):
+    """Trener: bugun takrorlanadigan suhbat xatolari."""
+    info = verify(request.query.get("t"))
+    if not info:
+        return _cors(web.json_response({"i": []}))
+    rows = db.execute("SELECT id, ru, uz, st FROM mbank WHERE u=? AND lg=? AND due<=? ORDER BY due, id LIMIT 4", (int(info["u"]), lg(info), dnum())).fetchall()
+    return _cors(web.json_response({"i": [list(x) for x in rows]}))
+
+
+async def mb_post(request):
+    """Trener: takrorlash natijasi (to'g'ri -> oraliq uzayadi, xato -> ertaga yana)."""
+    try:
+        body = json.loads(await request.text())
+        info = verify(body.get("token"))
+        i, ok = int(body["id"]), bool(body.get("ok"))
+    except Exception:
+        return _cors(web.json_response({"ok": False}, status=400))
+    if not info:
+        return _cors(web.json_response({"ok": False}, status=403))
+    r = db.execute("SELECT st, lap FROM mbank WHERE id=? AND u=?", (i, int(info["u"]))).fetchone()
+    if not r:
+        return _cors(web.json_response({"ok": False}, status=404))
+    st, lap = r
+    if ok:
+        st = min(5, st + 1)
+        due = dnum() + (1, 2, 4, 8, 16, 30)[st]
+    else:
+        st, lap, due = 0, lap + 1, dnum() + 1
+    db.execute("UPDATE mbank SET st=?, lap=?, due=? WHERE id=?", (st, lap, due, i))
+    db.commit()
+    return _cors(web.json_response({"ok": True}))
 
 
 # ---------- ko'rsatma (prompt) ----------
@@ -1680,6 +1775,8 @@ async def ai_live(request):
     resumed = False
     if mode not in (5,):
         sysmsg += (("" if info.get("rc") == "s" else RAPPORT)) + HUMAN_SPEECH + char_lines(info) + hist_facts(uid, info)
+        if mode in (0, 6):
+            sysmsg += mb_facts(uid, lg(info))
         if mode == 6 and info.get("i"):   # shu dars uchun bugun suhbat bo'lganmi: chiqib ketib qaytgan bo'lsa, mashq boshidan boshlanmaydi
             _rk = "m6:%s:%s:%s" % (uid, info.get("i"), today())
             if db.execute("SELECT 1 FROM smeta WHERE k=?", (_rk,)).fetchone():
@@ -1982,6 +2079,7 @@ async def ai_live(request):
         ses["hist"].append({"role": "user" if who == "u" else "assistant", "content": txt if who == "u" else f"UZ: {txt}\nRU: "})
     ses["hist"] = ses["hist"][-mem_msgs():]
     ses["turns"] += len(turns) // 2
+    asyncio.create_task(bank_mistakes(uid, lg(info), list(turns)))
     asyncio.create_task(update_notes(uid, list(ses["hist"])))
     rem = left_for(uid)
     await j({"t": "done", "cta": ("Endi darsni boshlang 👇" if intro else "Botga qaytib, ertangi darsni kuting 👇" if mode in (6, 8) else "Endi testga o'ting 👇" if mode == 7 else cta_text()), "bot": BOT_URL, "left": rem, "intro": intro or mode in (6, 8)})
@@ -2816,6 +2914,8 @@ def add_routes(app, prefix=""):
     p = prefix
     app.router.add_post(p + "/ai/start", ai_start)
     app.router.add_post(p + "/lesson/result", lesson_result)
+    app.router.add_get(p + "/lesson/mb", mb_get)
+    app.router.add_post(p + "/lesson/mb", mb_post)
     app.router.add_post(p + "/lesson/talk", lesson_talk)
     app.router.add_post(p + "/lesson/gtest", lesson_gtest)
     app.router.add_get(p + "/admin/results", admin_results)
