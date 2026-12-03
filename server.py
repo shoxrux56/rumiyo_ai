@@ -8,7 +8,7 @@ Hazil/pichinglar bazasi (gaplar_db.py) botdagi adminning "AI ni o'qitish" tugmas
 Kalitlar FAQAT muhit o'zgaruvchilarida (Render -> Environment), kodga yoki GitHubga yozilmaydi:
   TALK_SECRET (botdagi bilan bir xil), GROQ_API_KEYS (vergul bilan), OPENROUTER_API_KEY, GEMINI_API_KEY
 """
-import asyncio, io, zipfile, wave, base64, difflib, hashlib, hmac, json, os, random, re, secrets, sqlite3, time
+import asyncio, io, wave, base64, difflib, hashlib, hmac, json, os, random, re, secrets, sqlite3, time
 from datetime import datetime, timedelta, timezone
 
 import urllib.parse
@@ -1364,7 +1364,6 @@ async def reply_stream(info, ses, dinfo, user_text, left, emit, audio=None):
 
 # ---------- JONLI REJIM: Gemini Live (ovoz oqim bilan, to'xtatib gapirish mumkin) ----------
 LIVE_MODEL = os.getenv("LIVE_MODEL", "gemini-3.8-live")
-LIVE_VOICE_FRIENDLY = os.getenv("LIVE_VOICE_FRIENDLY", "Puck")   # do'stona ustoz ovozi
 LIVE_VOICE = os.getenv("LIVE_VOICE", "Charon")     # boshqa ovozlar: Puck, Kore, Fenrir, Orus, Aoede, Leda, Zephyr
 GEMINI_WS = os.getenv("GEMINI_WS", "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
 LIVE_ON = os.getenv("LIVE", "1") != "0"

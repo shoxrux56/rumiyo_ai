@@ -179,24 +179,6 @@ body.hs .tapme{position:fixed;left:0;right:0;text-align:center;white-space:nowra
 .pokefx{position:fixed;z-index:4;pointer-events:none;font-size:28px;animation:pkf .9s ease-out forwards}
 @keyframes pkf{to{transform:translateY(-60px) scale(1.4);opacity:0}}
 /* ---- Yangi yil fon: 1-dekabrdan 15-yanvargacha o'zi yoqiladi ---- */
-.av.ny,.av.ny.fr{background:radial-gradient(120% 70% at 50% 100%,#2b5b8f 0%,#17325a 45%,#0b1a33 100%)}
-.av.ny::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
-  background:radial-gradient(ellipse 140% 22% at 50% 104%,#f4f8ff 60%,transparent 61%),
-  radial-gradient(circle at 12% 18%,rgba(255,255,255,.9) 0 1.2px,transparent 2px),radial-gradient(circle at 78% 9%,rgba(255,255,255,.8) 0 1px,transparent 2px),
-  radial-gradient(circle at 63% 27%,rgba(255,255,255,.7) 0 1px,transparent 2px),radial-gradient(circle at 30% 6%,rgba(255,255,255,.8) 0 1px,transparent 2px)}
-.av.ny canvas{position:relative;z-index:1}
-.av.ny .ny-tree{position:absolute;z-index:0;bottom:7%;font-size:min(30vw,140px);line-height:1;filter:drop-shadow(0 0 18px rgba(255,220,120,.55));pointer-events:none}
-.av.ny .ny-tree.l{left:-4%}.av.ny .ny-tree.r{right:-3%;font-size:min(20vw,96px);bottom:9%}
-.av.ny .ny-lights{position:absolute;z-index:2;left:0;right:0;top:0;height:34px;pointer-events:none;
-  background:radial-gradient(circle at 10px 14px,#ff4d4d 0 4px,transparent 5px) 0 0/80px 34px repeat-x,radial-gradient(circle at 30px 20px,#ffd43b 0 4px,transparent 5px) 0 0/80px 34px repeat-x,
-  radial-gradient(circle at 50px 14px,#51cf66 0 4px,transparent 5px) 0 0/80px 34px repeat-x,radial-gradient(circle at 70px 20px,#4dabf7 0 4px,transparent 5px) 0 0/80px 34px repeat-x;animation:nyl 1.2s steps(2) infinite}
-@keyframes nyl{50%{filter:brightness(.55) saturate(.7)}}
-.av.ny .ny-snow{position:absolute;inset:-100% 0 0;z-index:3;pointer-events:none;opacity:.9;
-  background-image:radial-gradient(circle,#fff 0 2px,transparent 2.6px),radial-gradient(circle,rgba(255,255,255,.85) 0 1.4px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.7) 0 2.6px,transparent 3.2px);
-  background-size:90px 90px,60px 60px,140px 140px;background-position:0 0,30px 20px,50px 70px;animation:nys 14s linear infinite;will-change:transform}
-@keyframes nys{to{transform:translateY(50%)}}
-body.hs .av.ny .ny-lights,body.stage .av.ny .ny-lights{top:env(safe-area-inset-top,0px)}
-@media (prefers-reduced-motion:reduce){.av.ny .ny-snow,.av.ny .ny-lights{animation:none}}
 /* ---- suhbat ekrani: ustoz ochiq qoladi, gap va tugmalar pastda, ixcham ---- */
 body.stage .log:not(.hist){flex:0 0 0;min-height:0;padding:0;overflow:hidden}
 body.stage #cap{margin-top:auto;padding:10px 12px 8px;font-size:.92rem;max-height:20vh;border-width:1.5px;background:rgba(255,255,255,.9)}
@@ -270,8 +252,7 @@ body.app{--hdr:calc(58px + env(safe-area-inset-top,0px));--ink:#3b2a5c;--sub:#7a
 body.app.hs,body.app.stage{background:#f6e6d8 url("https://shoxrux56.github.io/trener/rumiyo3d/bg-room.webp") center bottom/cover no-repeat}
 body.app button,body.app .btn{font-family:inherit}
 /* xona: Yangi yil bezaklari (emoji archa, yulduzli osmon, qor) kerak emas, xonaning o'zida archa bor */
-body.app .av.ny,body.app.hs .av,body.app.stage .av{background:transparent!important}
-body.app .av.ny::before,body.app .av.ny .ny-tree,body.app .av.ny .ny-snow,body.app .av.ny .ny-lights{display:none}
+body.app.hs .av,body.app.stage .av{background:transparent!important}
 /* ustoz: sarlavha bilan pastki tugmalar orasida to'liq ko'rinadi */
 body.app.hs .av,body.app.stage .av{position:fixed!important;left:0;right:0;top:var(--hdr)!important;bottom:calc(var(--tabh,0px) + 92px)!important;inset:auto;width:auto;height:auto}
 body.app.hs .av,body.app.stage .av{inset:var(--hdr) 0 calc(var(--tabh,0px) + 92px) 0!important;aspect-ratio:auto!important;border-radius:0!important;max-width:none!important}
@@ -291,7 +272,6 @@ body.app:not(.hs):not(.stage) #apphdr{display:none}
 #apphdr .chip b{margin-left:4px;font-variant-numeric:tabular-nums}
 body.app:not(.hs) #apphdr #b-chg,body.app:not(.stage) #apphdr .chip{display:none!important}
 body.app.hs #h-title,body.app.stage .bar{display:none!important}
-body.app #b-view{display:none!important}
 /* salom ekrani (Talking Tom kabi): pastda mavzu kartasi va katta mikrofon */
 body.app.hs #s-hello .mid{gap:8px;padding-bottom:6px}
 body.app.hs .av{inset:calc(var(--hdr) + 96px) 0 calc(var(--tabh,0px) + 132px) 0!important}
@@ -359,7 +339,7 @@ body.app #s-end .btn{background:linear-gradient(180deg,#7ee03a,#58cc02);box-shad
 }
 /* ======== SUHBAT EKRANI (yangi): gap tepada, ustoz o'rtada to'liq ko'rinadi, mikrofon pastda o'rtada ======== */
 body.app{--caph:118px;--dockh:112px}
-body.app.stage .dock .state{display:none!important}
+body.app.stage.live .dock .state,body.app.stage .dock .state:empty{display:none!important}   /* jonli suhbatda holatni mikrofon yozuvi ko'rsatadi; xato bo'lsa ko'rinadi */
 body.app.stage .av{inset:calc(var(--hdr) + var(--caph) + 14px) 0 calc(var(--tabh,0px) + var(--dockh)) 0!important}
 body.app.stage #cap{position:fixed!important;z-index:5!important;top:calc(var(--hdr) + 10px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));max-width:520px;margin:0 auto;max-height:var(--caph)}
 body.app.stage #cap-t{max-height:calc(var(--caph) - 26px);overflow-y:auto}
@@ -385,7 +365,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
  body.app{--caph:70px;--dockh:58px}
  body.app.stage #cap{font-size:12px;padding:8px 10px 6px;border-radius:12px}
  body.app.stage #cap .tag{font-size:10px;top:-9px;padding:1px 8px}
- body.app.stage #mstat,body.app.stage .dock .state{display:none!important}
+ body.app.stage #mstat,body.app.stage.live .dock .state{display:none!important}
  body.app.stage .capme{font-size:11px;padding:4px 10px}
  #apphdr #b-end{width:30px;height:30px;border-radius:10px;font-size:14px}
 }
@@ -415,7 +395,6 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     </div>
     <button type="button" id="b-chg" class="link chg" hidden title="Ustozni o'zgartirish" aria-label="Ustozni o'zgartirish">⚙️</button>
     <p id="lockmsg" class="note" hidden></p>
-    <button type="button" id="b-3d" class="link note" hidden>3D avatarni qayta yoqish (yengil rejim yoniq)</button>
     <p id="pickhint" class="note" hidden style="color:var(--acc)">Avval jinsingiz, ustoz ko'rinishi va xarakterni tanlang</p>
     <p class="lead" id="h-topic">Bugungi darsni ruscha gaplashib mustahkamlaymiz. Mikrofonga ruxsat bering.</p>
     <button id="b-go" class="orb big" aria-label="Boshlash"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -424,7 +403,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
 </section>
 
 <section id="s-chat" class="scr hide">
-  <div class="bar"><div><h2 id="c-name">Rumiyo</h2><div class="topic" id="c-topic"></div></div><span style="display:flex;gap:8px;align-items:center"><button id="b-lite" class="link" type="button" hidden style="padding:2px 4px;font-size:.9rem" title="Yengil rejim (2D avatar)">⚡</button><button id="b-hist" class="link" type="button" style="padding:2px 4px;font-size:.9rem" hidden>📜</button><button id="b-view" class="link" type="button" style="padding:2px 4px;font-size:.82rem"></button><span class="chip">Qoldi <b id="left">--:--</b></span></span></div>
+  <div class="bar"><div><h2 id="c-name">Rumiyo</h2><div class="topic" id="c-topic"></div></div><span style="display:flex;gap:8px;align-items:center"><span class="chip">Qoldi <b id="left">--:--</b></span></span></div>
   <div class="av" id="av"></div>
   <div id="cap" class="cap" hidden><span class="tag" id="cap-tag"></span><div id="cap-t"></div></div>
   <div id="capme" class="capme" hidden></div>
@@ -683,15 +662,6 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     return api;
   }
   var avCur = "", avC = makeAv($("av")), avH = avC;
-  // Yangi yil: fon, archa, chiroqlar va qor (1-dekabr — 15-yanvar). ?ny=0 o'chiradi, ?ny=1 har doim yoqadi
-  (function () {
-    var q = new URLSearchParams(location.search).get("ny"), d = new Date(), m = d.getMonth() + 1, day = d.getDate();
-    var on = q === "1" || (q !== "0" && (m === 12 || (m === 1 && day <= 15)));
-    if (!on) return;
-    var av = $("av"); av.classList.add("ny");
-    ["ny-lights", "ny-snow"].forEach(function (c) { var e = document.createElement("div"); e.className = c; av.appendChild(e); });
-    [["l", "🎄"], ["r", "🎁"]].forEach(function (t) { var e = document.createElement("div"); e.className = "ny-tree " + t[0]; e.textContent = t[1]; av.insertBefore(e, av.firstChild); });
-  })();
 
   // Talking Tom: ustozning boshiga yoki tanasiga tegilsa, kuladi, uyaladi, ko'p tegilsa jahli chiqadi
   (function () {
@@ -792,8 +762,6 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
   }).catch(function () {});
   applyPick(false); helloMode();
   // ko'rinish: suhbatda butun bo'y (qo'l ishoralari bilan), salomlashuvda yuz; tugma bilan almashtiriladi
-  var viewMode = "stage";
-  try { var sv = localStorage.getItem("rumiyo_view2"); if (sv === "stage" || sv === "card") viewMode = sv; } catch (e) {}
   var CAPC = { friendly: "#2f8fe0", fiery: "#e0457b", sweet: "#ec6fb0", angry: "#e8590c" };
   function stageOn() { return document.body.classList.contains("stage"); }
   function applyView(screen) {
@@ -801,16 +769,10 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     fitHello();
     var ok = avC.view(v, chat);   // suhbatda gapirganda kamera yaqinlashadi: og'iz va yuz ifodasi ko'rinadi
     $("av").classList.toggle("body", ok && (v === "body" || v === "half") && screen !== "s-hello");
-    document.body.classList.toggle("stage", chat && viewMode === "stage");
-    $("b-view").textContent = viewMode === "stage" ? "🪟" : "🎬"; $("b-view").title = viewMode === "stage" ? "Kichik ko'rinish" : "To'liq ekran";
-    $("b-hist").hidden = !(chat && viewMode === "stage");
+    document.body.classList.toggle("stage", chat);
     $("cap").style.setProperty("--capc", CAPC[P.c] || "#e8590c"); $("cap-tag").textContent = tname();
     syncCap();
   }
-  $("b-view").onclick = function () { viewMode = viewMode === "stage" ? "card" : "stage"; try { localStorage.setItem("rumiyo_view2", viewMode); } catch (e) {} applyView("s-chat"); };
-  $("b-lite").onclick = function () {};
-  $("b-3d").onclick = function () { location.reload(); };
-  $("b-hist").onclick = function () { $("log").classList.toggle("hist"); $("log").scrollTop = 1e9; };
   // dialog oynasi: ustozning oxirgi gapi tepada, o'quvchining gapi pastda
   function syncCap() {
     var ms = $("log").children, ai = null, me = null;
@@ -1118,6 +1080,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
   }
   function liveStopPlay(L) { L.srcs.forEach(function (x) { try { x.stop(); } catch (e) {} }); L.srcs = []; L.next = 0; setAv("idle"); }
   function liveCleanup() {
+    document.body.classList.remove("live");
     var L = live; if (!L || L.closed) return; L.closed = true;
     try { if (L.proc) { L.proc.disconnect(); L.proc.onaudioprocess = null; } } catch (e) {}
     try { if (L.cin) L.cin.close(); } catch (e) {}
@@ -1209,7 +1172,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
         if (!L.ptt && micClosed(L)) return;   // Rumiyo gapirayotganda (va gapi tugagach ozgina vaqt) mikrofon eshitmaydi: eko bo'lmasin
         if (L.ptt && !L.talking && L.pre.length > 8) L.pre.shift();
         var f = e.inputBuffer.getChannelData(0), n = Math.floor(f.length / ratio), o = new Int16Array(n);
-        if (!L.ptt || L.talking) { var sq = 0; for (var q = 0; q < f.length; q += 4) sq += f[q] * f[q]; var ulv = Math.min(1, Math.sqrt(sq / (f.length / 4)) * 9); $("b-mic").style.setProperty("--lv", ulv.toFixed(2)); if (ulv > 0.25) avC.listening(true, ulv); }
+        if (!L.ptt || L.talking) { var sq = 0; for (var q = 0; q < f.length; q += 4) sq += f[q] * f[q]; var ulv = Math.min(1, Math.sqrt(sq / (f.length / 4)) * 9); $("b-mic").style.setProperty("--lv", ulv.toFixed(2)); if (ulv > 0.25) { avC.listening(true, ulv); if (live) live.uT = Date.now(); } }
         for (var i = 0; i < n; i++) {
           var a = Math.floor(i * ratio), b = Math.min(f.length, Math.floor((i + 1) * ratio)), sum = 0, c = 0;
           for (var k = a; k < b; k++) { sum += f[k]; c++; }
@@ -1231,7 +1194,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
           L.pctx.decodeAudioData(buf, function (ab) { playClip(L, ab, clip.text); if (L.clipFail) bad(); }, bad);
         });
       }
-      if (o.t === "ready") { L.ready = true; L.ptt = o.ptt !== false; setLeft(o.left); $("b-mic").disabled = false; if (L.ptt) { micUI("idle"); state("Rumiyo salom beryapti… gapirmoqchi bo'lsangiz tugmani bosing"); } else { L.aiTurn = true; L.aiT = Date.now(); micUI("wait"); state("Rumiyo gapiryapti… u tugagach mikrofon o'zi ochiladi"); } }
+      if (o.t === "ready") { document.body.classList.add("live"); L.ready = true; L.ptt = o.ptt !== false; setLeft(o.left); $("b-mic").disabled = false; if (L.ptt) { micUI("idle"); state("Rumiyo salom beryapti… gapirmoqchi bo'lsangiz tugmani bosing"); } else { L.aiTurn = true; L.aiT = Date.now(); micUI("wait"); state("Rumiyo gapiryapti… u tugagach mikrofon o'zi ochiladi"); } }
       else if (o.t === "in") { if (!L.curMe) L.curMe = mkBubble("me"); L.curMe.textContent += o.text; reactUser(o.text); L.curAi = null; $("log").scrollTop = 1e9; }
       else if (o.t === "out") { reactSync(L, o.text); if (!L.curAi) L.curAi = mkBubble("ai"); L.curAi.textContent += o.text; L.curMe = null; $("log").scrollTop = 1e9; L.outText = (L.outText || "") + o.text; var mo = moodFrom(L.outText); if (mo !== "speak") L.mood = mo; if (L.srcs.length) setAv(L.mood || "speak"); }
       else if (o.t === "int") { liveStopPlay(L); L.aiTurn = false; L.curAi = null; }
@@ -1255,7 +1218,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     var t0 = Date.now(), iv = setInterval(function () {
       var L = live;
       if (!L || L.closed) { clearInterval(iv); return; }
-      var quiet = !(L.srcs && L.srcs.length) && Date.now() - (L.aiT || 0) > 5000;
+      var quiet = !(L.srcs && L.srcs.length) && L.aiT && Date.now() - L.aiT > 5000 && Date.now() - (L.uT || 0) > 3000;   // Rumiyo ham, o'quvchi ham jim
       if (quiet || Date.now() - t0 > 45000) {
         clearInterval(iv);
         try { liveCleanup(); live = null; stopMic(); if (tick) clearInterval(tick); } catch (e) {}
@@ -1271,6 +1234,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     var a = $("lesarrow"); if (a && a.parentNode) a.parentNode.removeChild(a); setTimeout(pointToLessons, 400);
   }
   function begin() {
+    if (live && !live.closed) return;          // suhbat allaqachon ochiq: ikkinchi ulanish ochilmasin (ikki barobar kalit sarfi)
     if (GREETED && TI.h !== 3 && TI.h !== 6 && TI.h !== 8 && lessonUrl()) return blockTalk();
     try { var AC0 = window.AudioContext || window.webkitAudioContext; window._pc = new AC0(); window._pc.resume(); } catch (e) {}   // ovoz bosish paytida ochiladi (aks holda telefon bloklaydi)
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.MediaRecorder) {
@@ -1283,7 +1247,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
       mic = s; $("log").innerHTML = ""; show("s-chat"); setAv("idle"); state("Rumiyo o'ylayapti…"); $("b-mic").disabled = true;
       startP.then(function (j) {
         if (j.done && !(j.ru || j.uz)) return finish(j);
-        if (j.error) { state(j.error); return; }
+        if (j.error) { state(j.error); try { if (TI && TI.h && lessonUrl()) showLessonBtn(); } catch (e) {} return; }   // Rumiyo ishlamasa ham dars qilinaversin
         if (j.bot) botUrl = j.bot;
         $("c-topic").textContent = j.topic ? "Mavzu: " + j.topic : "";
         if (j.live) return liveStart(j);
