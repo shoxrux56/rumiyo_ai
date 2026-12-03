@@ -540,7 +540,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
      orqada yuklanib, telefonda saqlanadi — test tugashi bilan Rumiyo kutdirmasdan chiqadi. */
   function placementFirst() {
     var u = TI.h === 3 && TI.tx && !new URLSearchParams(location.search).get("pr") && !$("ptest") ? lessonUrl() : "";
-    if (!u) { document.documentElement.classList.remove("pfirst"); return; }
+    if (!u) { if (document.documentElement.classList.contains("pfirst")) { document.documentElement.classList.remove("pfirst"); window.dispatchEvent(new Event("ptest-done")); } return; }
     var fr = document.createElement("iframe"); fr.id = "ptest"; fr.title = "Daraja testi";
     fr.allow = "autoplay; microphone; clipboard-write";
     fr.src = u.replace(/(#|$)/, (u.indexOf("?") < 0 ? "?" : "&") + "emb=1$1");
@@ -550,6 +550,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
   window.addEventListener("message", function (e) {
     var d = e.data; if (!d || !d.rumiyoPr) return;
     var fr = $("ptest"); if (fr) fr.remove(); document.documentElement.classList.remove("pfirst");
+    window.dispatchEvent(new Event("ptest-done"));      // endi 3D ustoz quriladi
     placementDone(typeof d.rumiyoPr === "string" ? d.rumiyoPr : JSON.stringify(d.rumiyoPr));
   });
   var botUrl = "https://t.me/rumiyo_bot";
@@ -693,7 +694,17 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
         cur.set(st.emo); cur.talking(st.talking); if (st.ana) cur.analyser(st.ana); if (st.view && cur.setView) cur.setView(st.view, st.vz);
       } catch (e) { useSvg(); }
     }
-    if (window.RumiyoVRM) make3d();
+    if (document.documentElement.classList.contains("pfirst") && webgl()) {
+      /* test yechilayotganda 3D chizilmaydi (telefonni qiynab, testni qotirardi): fayllar faqat yuklab qo'yiladi, sahna test tugagach quriladi */
+      host.classList.add("vrm-eng");
+      cur = { stub: 1, set: function () {}, talking: function () {}, analyser: function () {}, enter: function () {}, destroy: function () {} };
+      try { fetch((window.RUMIYO_3D || "vrm/") + "ustoz-f1.vrm.gz?v=3").catch(function () {}); } catch (e) {}
+      window.addEventListener("ptest-done", function () {
+        if (window.RumiyoVRM) make3d();
+        else window.addEventListener("rumiyo-vrm", function once() { window.removeEventListener("rumiyo-vrm", once); make3d(); });
+      }, { once: true });
+    }
+    else if (window.RumiyoVRM) make3d();
     else if (!webgl()) useSvg();
     else {     // dastur hali yuklanmoqda: ustozning rasmi turadi, tayyor bo'lgach 3D o'zi almashadi
       host.classList.add("vrm-eng");
