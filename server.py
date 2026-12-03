@@ -707,6 +707,19 @@ def load_gender(info, ses, hint=None):
     return ses.get("g")
 
 
+def clean_name(info):
+    n = re.sub(r"[^\w' -]", "", str(info.get("nm") or ""), flags=re.U).strip()[:24]
+    return n if re.search(r"[A-Za-zА-Яа-яЁёʻ'O]{2,}", n) else ""
+
+
+def name_fact(info):
+    n = clean_name(info)
+    if not n:
+        return ""
+    return ("\nLEARNER'S NAME (from Telegram): %s. You ALREADY KNOW their name: never ask it. Call them by it, or by the name/nickname in the NOTES "
+            "if they told you another one. Never ask again things the NOTES already say.\n" % n)
+
+
 def get_notes(uid):
     r = db.execute("SELECT text FROM notes WHERE user_id=?", (uid,)).fetchone()
     return r[0] if r else ""
@@ -729,7 +742,7 @@ def get_notes_ctx(uid):
 async def update_notes(uid, hist):
     """Suhbat oxirida: o'quvchi haqida qisqa eslatmalar (ism, qiziqish, odatiy xato) -> keyingi kunlarga xotira."""
     users = [m["content"] for m in hist if m["role"] == "user"]
-    if len(users) < 2:
+    if not users:          # bitta gap ham bo'lsa saqlaymiz: "Ismim Ali" deyishning o'zi yetadi
         return
     old = get_notes(uid)
     convo = "\n".join(("U: " if m["role"] == "user" else "R: ") + m["content"][:200] for m in hist[-24:])
@@ -1137,7 +1150,7 @@ def build_system(info, ses, dinfo, examples, left, wrap, live=False):
     sents = "\n".join(f"- {x[1]} = {x[2]}" for x in items[:15])
     ex = "\n".join(f'- Person: "{q}"  ->  Rumiyo: "{a}"' for q, a in examples)
     uid = int(info["u"])
-    notes = get_notes_ctx(uid)
+    notes = get_notes_ctx(uid) + ("" if live else name_fact(info))
     rules = [r for r in G.special("#qoida")][-30:]
     nicks = G.special("#laqab")
     scolds = G.special("#jahl")
@@ -1800,7 +1813,7 @@ async def ai_live(request):
             sysmsg += ("\nNEXT LESSON FACT: the student has just finished lesson %d. When you say goodbye at the end, CONGRATULATE them warmly in Uzbek for finishing lesson %d "
                        "and say clearly that lesson %d %s (e.g. «Tabriklayman, %d-darsni tugatdingiz! %d-dars %s.»). Say it once, at the end.\n"
                        % (k, k, k + 1, nxt, k, k + 1, nxt))
-    sysmsg += TALK_LESS + mistake_rules(info)
+    sysmsg += TALK_LESS + mistake_rules(info) + name_fact(info)
     if intro or mode in (5, 6, 8):
         sysmsg += ("\n\nTOOL RULE: function calls are invisible screen actions. NEVER announce, explain, describe or translate them (never say things like "
                    "\"I will now display the button\"). NEVER speak English narration or thoughts aloud: speak only Uzbek, plus the target-language sentences the lesson needs. "
@@ -1843,7 +1856,8 @@ async def ai_live(request):
         again = bool(ses["hist"])
         opener = opener_for(persona, again, ses)
         if mode == 3:
-            opener = "(yangi o'quvchi birinchi marta kirdi: iliq salom ber, o'zingni Rumiyo deb tanishtir va ismini so'ra)"
+            opener = ("(yangi o'quvchi birinchi marta kirdi: iliq salom ber, o'zingni Rumiyo deb tanishtir va uni ismi bilan chaqir, ismini so'rama)" if clean_name(info)
+                      else "(yangi o'quvchi birinchi marta kirdi: iliq salom ber, o'zingni Rumiyo deb tanishtir va ismini so'ra)")
         elif mode == 4:
             opener = "(o'quvchi daraja testini yechib qaytdi: AVVAL «Tabriklayman» deb tabrikla, darajasini ayt, tizim qanday ishlashini bir-ikki gapda tushuntir va birinchi darsni HOZIR o'tamiz de, keyin darhol dars tugmasini ko'rsat. Ertaga demagin)"
         elif mode == 7:
@@ -2943,6 +2957,8 @@ def add_routes(app, prefix=""):
     app.router.add_post(p + "/ai/tts", ai_tts)
     app.router.add_post(p + "/admin/sync", admin_sync)
     app.router.add_get(p + "/admin/count", admin_count)
+    app.router.add_get(p + "/admin/mem", admin_mem)
+    app.router.add_post(p + "/admin/mem", admin_mem_restore)
     app.router.add_post(p + "/admin/keys", admin_keys)
     app.router.add_post(p + "/admin/voice", admin_voice)
     app.router.add_post(p + "/admin/reset_user", admin_reset_user)
@@ -3001,6 +3017,60 @@ def make_app():
     add_routes(app)
     app.router.add_get("/health", lambda r: web.Response(text="ok"))
     return app
+
+
+# ---------- O'quvchi xotirasi botda ham saqlanadi: Render qayta yonsa (baza bo'shasa) bot hammasini qaytarib yuboradi ----------
+db.execute("CREATE TABLE IF NOT EXISTS utouch(u INTEGER PRIMARY KEY, ts INTEGER)")
+for _t, _c in (("notes", "user_id"), ("upick", "user_id"), ("mbank", "u"), ("sess", "user_id")):
+    for _ev, _row in (("INSERT", "NEW"), ("UPDATE", "NEW"), ("DELETE", "OLD")):
+        db.execute("CREATE TRIGGER IF NOT EXISTS tt_%s_%s AFTER %s ON %s BEGIN "
+                   "INSERT INTO utouch(u, ts) VALUES(%s.%s, CAST(strftime('%%s','now') AS INTEGER)) ON CONFLICT(u) DO UPDATE SET ts=excluded.ts; END"
+                   % (_t, _ev.lower(), _ev, _t, _row, _c))
+db.commit()
+
+
+def mem_blob(u):
+    n = db.execute("SELECT text, ts FROM notes WHERE user_id=?", (u,)).fetchone()
+    pk = db.execute("SELECT avatar, char, ts FROM upick WHERE user_id=?", (u,)).fetchone()
+    return {"u": u, "notes": list(n) if n else None, "pick": list(pk) if pk else None,
+            "mb": [list(x) for x in db.execute("SELECT lg, ru, uz, ts, st, due, lap FROM mbank WHERE u=?", (u,))],
+            "sess": [x[0] for x in db.execute("SELECT day FROM sess WHERE user_id=? ORDER BY day DESC LIMIT 400", (u,))]}
+
+
+async def admin_mem(request):
+    """Bot har ~45 soniyada o'zgargan o'quvchilar xotirasini olib, o'z bazasida saqlaydi."""
+    if not is_admin(request):
+        return denied()
+    after = int(request.query.get("after") or 0)
+    rows = db.execute("SELECT u, ts FROM utouch WHERE ts>=? ORDER BY ts, u LIMIT 200", (after,)).fetchall()
+    return web.json_response({"epoch": EPOCH, "users": [dict(mem_blob(u), ts=ts) for u, ts in rows], "more": len(rows) == 200})
+
+
+async def admin_mem_restore(request):
+    """Server qayta yongan (baza bo'sh): bot saqlagan xotirani qaytaradi. Bor narsaning ustiga yozmaydi."""
+    if not is_admin(request):
+        return denied()
+    try:
+        users = (await request.json()).get("users") or []
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    for b in users:
+        try:
+            u = int(b["u"])
+            if b.get("notes"):
+                db.execute("INSERT OR IGNORE INTO notes(user_id, text, ts) VALUES(?,?,?)", (u, str(b["notes"][0])[:400], int(b["notes"][1] or 0)))
+            if b.get("pick"):
+                db.execute("INSERT OR IGNORE INTO upick(user_id, avatar, char, ts) VALUES(?,?,?,?)", (u, b["pick"][0], b["pick"][1], int(b["pick"][2] or 0)))
+            have = {_mbk(x[0]) for x in db.execute("SELECT ru FROM mbank WHERE u=?", (u,))}
+            for lg_, ru, uz, ts, st, due, lap in (b.get("mb") or [])[:60]:
+                if _mbk(ru) not in have:
+                    db.execute("INSERT INTO mbank(u, lg, ru, uz, ts, st, due, lap) VALUES(?,?,?,?,?,?,?,?)", (u, lg_, ru, uz, ts, st, due, lap))
+            for d in (b.get("sess") or [])[:400]:
+                db.execute("INSERT OR IGNORE INTO sess(user_id, day) VALUES(?,?)", (u, str(d)[:10]))
+        except Exception as e:
+            print("xotira tiklash:", type(e).__name__)
+    db.commit()
+    return web.json_response({"ok": True, "n": len(users)})
 
 
 def db_clean():
