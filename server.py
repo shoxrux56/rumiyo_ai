@@ -921,10 +921,17 @@ LAUGH AND CRY LIKE A REAL PERSON (your voice and your 3D body show it):
 CHAR_TAGS = {"w": "#iliq", "s": "#qattiq"}
 
 
+CONT_NOTE = ("\n\nCONTINUATION (overrides the opening/greeting instructions above): this is the SAME call, the line dropped for a second and is back. "
+             "Do NOT greet, do NOT introduce yourself, do NOT mention any break. Continue naturally from the conversation below. "
+             "For the next few turns keep your character but use only mild, clean words (no swearing at all), then go on as before.\nCONVERSATION SO FAR:\n")
+BAD_WORDS = re.compile(r"(?i)(\bsik|qo.?taq|jalab|dalbay|onang|онан|\bxuy|хуй|бля|пизд|\bеб|ёб|сука|мудак|gandon|гандон|\bkot\b|\bам\b|\bam\b|\bqo.?y\b)")
+
+
 def char_lines(info):
     strict = info.get("rc") == "s"
     tag = CHAR_TAGS["s" if strict else "w"]
     ls = G.special(tag) + (G.special("#jahl") if strict else [])     # eski «Jahl gaplari» ham Qattiq ustozniki
+    ls = [r for r in ls if not BAD_WORDS.search(r)]      # behayo so'zli gaplar berilmaydi: Gemini xavfsizlik filtri ovozni uzmasin
     if not ls:
         return ""
     ls = random.sample(ls, min(8, len(ls)))
@@ -1715,12 +1722,21 @@ async def ai_live(request):
     LIVE_ACTIVE["prem"] += int(prem)
     release = lambda: LIVE_ACTIVE.update(all=max(0, LIVE_ACTIVE["all"] - 1), prem=max(0, LIVE_ACTIVE["prem"] - int(prem)))
     async with aiohttp.ClientSession() as http:
-        opened = await live_open(http, sysmsg, persona_voice(ses.get("sex"), persona), LESSON_TOOLS if (intro or mode in (6, 8)) else WEEK_TOOLS if mode == 5 else None, prem)
+        lv_voice = persona_voice(ses.get("sex"), persona)
+        lv_tools = LESSON_TOOLS if (intro or mode in (6, 8)) else WEEK_TOOLS if mode == 5 else None
+        opened = await live_open(http, sysmsg, lv_voice, lv_tools, prem)
         if not opened:
             release()
             await j({"t": "nolive", "why": "; ".join("%s %s" % kv for kv in LAST_ERR.items())[:200]}); await ws.close(); return ws
         up, _k, _mdl = opened
         ext = "extended" in _mdl
+        L = {"up": up, "re": 0, "ext": ext}      # uzilsa yangi ulanish shu yerga almashtiriladi (o'quvchi sezmaydi)
+
+        async def usend(sx):
+            try:
+                await L["up"].send_str(sx)
+            except Exception:
+                pass                              # ulanish qayta tiklanayotgan payt: xabar jim tashlab yuboriladi
         print("LIVE model:", _mdl, "| premium:", prem)
         again = bool(ses["hist"])
         opener = opener_for(persona, again, ses)
@@ -1752,7 +1768,7 @@ async def ai_live(request):
         if talked_today and mode not in (5, 6, 8):
             opener = ("(o'quvchi bugun Rumiyo bilan allaqachon gaplashgan edi va hozir qaytib kirdi. QAYTA SALOM BERMA, o'zingni qayta tanishtirma, ismini ham takrorlama. "
                       "Faqat 'Davom etamiz' ma'nosida bitta qisqa gap ayt va suhbat/dars/tugmaga o'tib ket. Oldingi vazifa: %s)" % opener[1:-1])
-        await up.send_str(json.dumps({"realtimeInput": {"text": opener}}))
+        await usend(json.dumps({"realtimeInput": {"text": opener}}))
         await j({"t": "ready", "left": left0, "ptt": LIVE_PTT, "g": ses.get("g") or ""})
         tagbuf = {}
         state = {"wrap": False, "nudge": False, "btn": False, "cur_in": "", "cur_out": "", "talking": False, "talk_t0": 0.0, "user_s": 0.0, "ai_s": 0.0, "last": time.time()}
@@ -1778,7 +1794,7 @@ async def ai_live(request):
                         continue          # tugma bosilmagan: ovoz yuborilmaydi (shovqin va eko ichkariga o'tmaydi)
                     if LIVE_PTT:
                         state["last"] = time.time()
-                    await up.send_str(json.dumps({"realtimeInput": {"audio": {"data": base64.b64encode(m.data).decode(), "mimeType": "audio/pcm;rate=16000"}}}))
+                    await usend(json.dumps({"realtimeInput": {"audio": {"data": base64.b64encode(m.data).decode(), "mimeType": "audio/pcm;rate=16000"}}}))
                 elif m.type == aiohttp.WSMsgType.TEXT:
                     try:
                         o = json.loads(m.data)
@@ -1787,22 +1803,58 @@ async def ai_live(request):
                     if o.get("t") == "end":
                         return
                     if o.get("t") == "opener" and np_clip:      # tayyor yozuv yuklanmadi: ustoz o'zi qisqa salom beradi
-                        await up.send_str(json.dumps({"realtimeInput": {"text": "(tayyor salom yozuvi eshitilmadi: o'zing bitta juda qisqa salom ber va davom et)"}}))
+                        await usend(json.dumps({"realtimeInput": {"text": "(tayyor salom yozuvi eshitilmadi: o'zing bitta juda qisqa salom ber va davom et)"}}))
                     if o.get("t") == "ptt" and LIVE_PTT:
                         state["last"] = time.time()
                         if o.get("on") and not state["talking"]:
                             if state["cur_out"].strip() or state["cur_in"].strip():
                                 await flush_turn()
                             state["talking"], state["talk_t0"] = True, time.time()
-                            await up.send_str(json.dumps({"realtimeInput": {"activityStart": {}}}))
+                            await usend(json.dumps({"realtimeInput": {"activityStart": {}}}))
                         elif not o.get("on") and state["talking"]:
                             state["user_s"] += min(40.0, time.time() - state["talk_t0"])
                             state["talking"] = False
-                            await up.send_str(json.dumps({"realtimeInput": {"activityEnd": {}}}))
+                            await usend(json.dumps({"realtimeInput": {"activityEnd": {}}}))
                 elif m.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.ERROR):
                     return
 
+        async def reconnect():
+            """Gemini ulanishni kutilmaganda yopdi (xavfsizlik filtri, 10 daqiqalik chegara, tarmoq): suhbat shu joyidan davom etadi."""
+            await flush_turn()
+            ctx = "\n".join(("O'quvchi: " if w == "u" else "Sen: ") + t[:300] for w, t in turns[-10:])
+            sm = sysmsg + CONT_NOTE + (ctx or "(hali gap bo'lmagan)") + "\n"
+            try:
+                await L["up"].close()
+            except Exception:
+                pass
+            o = None
+            for _ in range(3):
+                o = await live_open(http, sm, lv_voice, lv_tools, prem)
+                if o or ws.closed:
+                    break
+                await asyncio.sleep(1.5)
+            if not o:
+                return False
+            L["up"], L["ext"] = o[0], "extended" in o[2]
+            last_a = next((t for w, t in reversed(turns) if w == "a"), "")
+            await usend(json.dumps({"realtimeInput": {"text": "(aloqa bir lahzaga uzilib qoldi, o'quvchi buni sezmasin: salom berma, uzilish haqida gapirma. "
+                                    + ("Oxirgi gaping chala qolgan bo'lishi mumkin: uni QISQA va YUMSHOQ so'zlar bilan tugat, keyin suhbatni davom ettir.)" if last_a and not last_a.rstrip().endswith(("?", ".", "!")) else "O'quvchining javobini kut yoki oxirgi savolingni qisqa qilib qayta ber.)")}}))
+            if LIVE_PTT and state["talking"]:
+                await usend(json.dumps({"realtimeInput": {"activityStart": {}}}))
+            return True
+
         async def u2c():
+            while True:
+                await u2c_once()
+                if ws.closed or L["re"] >= 6 or left0 - int(used_secs()) <= 10:
+                    return
+                L["re"] += 1
+                print("LIVE qayta ulanmoqda:", L["re"])
+                if not await reconnect():
+                    return
+
+        async def u2c_once():
+            up = L["up"]
             async for m in up:
                 if m.type not in (aiohttp.WSMsgType.TEXT, aiohttp.WSMsgType.BINARY):
                     if m.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.ERROR):
@@ -1835,7 +1887,7 @@ async def ai_live(request):
                         state["later_pending"] = True
                         db.execute("UPDATE pres SET later=1, decided=1 WHERE id=(SELECT MAX(id) FROM pres WHERE u=?)", (uid,)); db.commit()
                     try:
-                        await up.send_str(json.dumps({"toolResponse": {"functionResponses": [{"id": fc.get("id"), "name": fc.get("name"), "response": {"result": "ok. Done. Say NOTHING about it; do not mention buttons or functions; stay silent and wait."}, **({"scheduling": "SILENT"} if ext else {})}]}}))
+                        await usend(json.dumps({"toolResponse": {"functionResponses": [{"id": fc.get("id"), "name": fc.get("name"), "response": {"result": "ok. Done. Say NOTHING about it; do not mention buttons or functions; stay silent and wait."}, **({"scheduling": "SILENT"} if L["ext"] else {})}]}}))
                     except Exception:
                         pass
                 sc = o.get("serverContent") or {}
@@ -1900,7 +1952,7 @@ async def ai_live(request):
                     us = used_secs()
                     if us >= INTRO_NUDGE_S and not state["nudge"]:
                         state["nudge"] = True
-                        await up.send_str(json.dumps({"realtimeInput": {"text": ("(VAQT: bir daqiqa o'tdi. Shu gapingni tugatib, 'Endi test, omad!' de va show_lesson_button funksiyasini chaqir.)" if mode == 7 else "(VAQT: bir daqiqa o'tdi. Shu gapingni tugatib, darajani/dars raqamini va mavzuni qisqa e'lon qil, 'Endi darsga o'tamiz, tugmani bos. Omad!' de va show_lesson_button funksiyasini chaqir.)")}}))
+                        await usend(json.dumps({"realtimeInput": {"text": ("(VAQT: bir daqiqa o'tdi. Shu gapingni tugatib, 'Endi test, omad!' de va show_lesson_button funksiyasini chaqir.)" if mode == 7 else "(VAQT: bir daqiqa o'tdi. Shu gapingni tugatib, darajani/dars raqamini va mavzuni qisqa e'lon qil, 'Endi darsga o'tamiz, tugmani bos. Omad!' de va show_lesson_button funksiyasini chaqir.)")}}))
                     if mode != 4 and us >= INTRO_BTN_S and not state["btn"] and not state["talking"] and time.time() - state["last"] > 3:
                         state["btn"] = True          # Rumiyo o'zi chaqirmagan bo'lsa ham, gapi tugagach tugma chiqadi
                         await j({"t": "lesson_btn"})
@@ -1908,7 +1960,7 @@ async def ai_live(request):
                         return
                 if rem <= 50 and not state["wrap"] and not intro:
                     state["wrap"] = True
-                    await up.send_str(json.dumps({"realtimeInput": {"text": "(VAQT TUGAYAPTI: shu gapingdan keyin xayrlash: hazil bilan xayrlash va botga qaytib o'qishni davom ettirishni ayt. Yangi savol berma.)" + (" Keyin show_lesson_button funksiyasini chaqir." if mode in (6, 8) else "")}}))
+                    await usend(json.dumps({"realtimeInput": {"text": "(VAQT TUGAYAPTI: shu gapingdan keyin xayrlash: hazil bilan xayrlash va botga qaytib o'qishni davom ettirishni ayt. Yangi savol berma.)" + (" Keyin show_lesson_button funksiyasini chaqir." if mode in (6, 8) else "")}}))
                 if rem // 5 != last:
                     last = rem // 5
                     await j({"t": "left", "left": rem})
@@ -1923,7 +1975,7 @@ async def ai_live(request):
             await flush_turn()
             elapsed = int(used_secs())
             try:
-                await up.close()
+                await L["up"].close()
             except Exception:
                 pass
     if mode != 5:
