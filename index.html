@@ -462,7 +462,7 @@ body.app .vrm-eng:not(.vrm-ready)::after{content:"Ustoz kelyapti…";top:auto;bo
     else if (TI.h === 3) tp.textContent = "Keling, tanishamiz! 😊 Keyin darajangizni aniqlaymiz. Mikrofonni bosing.";
     else if (TI.h === 1 || TI.h === 2) tp.textContent = "Salom! 👋 Mikrofonni bosing, bugungi darsni aytib beraman.";
   })();
-  setTimeout(function () { initTabs(); initShell(); }, 0);
+  setTimeout(function () { initTabs(); initShell(); placementFirst(); }, 0);
   // trenerga o'tish manzili: tg ma'lumoti (hash) ham beriladi, shunda trenerda progress (CloudStorage) saqlanadi; ret = qaytish manzili
   function lessonUrl() {
     if (TI.h === 3 && TI.tx) {       // yangi o'quvchi: daraja testi (saytdan chiqib, test tugagach qaytadi)
@@ -516,15 +516,38 @@ body.app .vrm-eng:not(.vrm-ready)::after{content:"Ustoz kelyapti…";top:auto;bo
   // daraja testidan qaytganda natija (pr) serverga yuboriladi, test-keyingi suhbat uchun yangi havola olinadi
   (function () {
     var r = new URLSearchParams(location.search).get("pr");
-    if (!r || !token) return;
+    if (r && token) placementDone(r);
+  })();
+  function placementDone(r) {
     fetch("placement/result", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: token, r: r }) })
       .then(function (x) { return x.json(); })
       .then(function (j) {
         if (j && j.ok && j.token) {
           token = j.token; parseTI(); try { history.replaceState(null, "", location.pathname + "?t=" + encodeURIComponent(token) + location.hash); } catch (e) {}
         }
+        try { var hs = document.querySelector("#apphdr .ht span"); if (hs && TI.l) hs.textContent = (EN ? "🇬🇧 " : "🇷🇺 ") + TI.l; } catch (e) {}
+        var tp = document.getElementById("h-topic"); if (tp) tp.textContent = "Test tugadi! 🎉 Mikrofonni bosing — darajangizni aytaman va birinchi darsni boshlaymiz.";
+        try {    // mikrofonga ruxsat bor bo'lsa, Rumiyo darrov gapira boshlaydi
+          navigator.permissions.query({ name: "microphone" }).then(function (q) { if (q.state === "granted" && !live && chosen) begin(); }).catch(function () {});
+        } catch (e) {}
       }).catch(function () {});
-  })();
+  }
+  /* YANGI O'QUVCHI: «Testni boshlash» bosilgach test DARROV ochiladi (Rumiyo sahifasi ustida). Test yechilayotganda Rumiyo (3D)
+     orqada yuklanib, telefonda saqlanadi — test tugashi bilan Rumiyo kutdirmasdan chiqadi. */
+  function placementFirst() {
+    if (TI.h !== 3 || !TI.tx || new URLSearchParams(location.search).get("pr") || $("ptest")) return;
+    var u = lessonUrl(); if (!u) return;
+    var fr = document.createElement("iframe"); fr.id = "ptest"; fr.title = "Daraja testi";
+    fr.allow = "autoplay; microphone; clipboard-write";
+    fr.src = u.replace(/(#|$)/, (u.indexOf("?") < 0 ? "?" : "&") + "emb=1$1");
+    fr.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#fff";
+    document.body.appendChild(fr);
+  }
+  window.addEventListener("message", function (e) {
+    var d = e.data; if (!d || !d.rumiyoPr) return;
+    var fr = $("ptest"); if (fr) fr.remove();
+    placementDone(typeof d.rumiyoPr === "string" ? d.rumiyoPr : JSON.stringify(d.rumiyoPr));
+  });
   var botUrl = "https://t.me/rumiyo_bot";
   var mic = null, recorder = null, chunks = [], rec = false, busy = false, audio = null, tick = null, left = 0, ctx = null;
 
