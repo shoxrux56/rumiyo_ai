@@ -13,8 +13,10 @@
     var I = JSON.parse(decodeURIComponent(escape(atob(b + "===".slice((b.length + 3) % 4)))));
     if (I && I.h === 3 && I.tx && !new URLSearchParams(location.search).get("pr")) document.documentElement.classList.add("pfirst");   // test vaqtida Rumiyo ko'rinmaydi
     if (I && I.h === 2 && !I.f && I.x && I.i && !new URLSearchParams(location.search).get("r")) {
+      /* «Darsni ochish»: dars DARROV ochiladi (shu sahifa ustida), Rumiyo esa orqada yuklanib turadi: dars tugashi bilan kutdirmasdan chiqadi */
       var back = location.origin + location.pathname + "?t=" + t;
-      location.replace(I.x + (I.x.indexOf("?") < 0 ? "?" : "&") + "l=" + I.i + "&ret=" + encodeURIComponent(back) + (location.hash || ""));
+      window.__LF = I.x + (I.x.indexOf("?") < 0 ? "?" : "&") + "l=" + I.i + "&ret=" + encodeURIComponent(back) + (location.hash || "");
+      document.documentElement.classList.add("pfirst");
     }
   } catch (e) {}
 })();
@@ -623,16 +625,25 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
   /* YANGI O'QUVCHI: «Testni boshlash» bosilgach test DARROV ochiladi (Rumiyo sahifasi ustida). Test yechilayotganda Rumiyo (3D)
      orqada yuklanib, telefonda saqlanadi — test tugashi bilan Rumiyo kutdirmasdan chiqadi. */
   function placementFirst() {
-    var u = TI.h === 3 && TI.tx && !new URLSearchParams(location.search).get("pr") && !$("ptest") ? lessonUrl() : "";
+    var u = $("ptest") ? "" : (TI.h === 3 && TI.tx && !new URLSearchParams(location.search).get("pr")) ? lessonUrl() : (window.__LF || "");
     if (!u) { if (document.documentElement.classList.contains("pfirst")) { document.documentElement.classList.remove("pfirst"); window.dispatchEvent(new Event("ptest-done")); } return; }
-    var fr = document.createElement("iframe"); fr.id = "ptest"; fr.title = "Daraja testi";
+    var fr = document.createElement("iframe"); fr.id = "ptest"; fr.title = window.__LF ? "Dars" : "Daraja testi";
     fr.allow = "autoplay; microphone; clipboard-write";
     fr.src = u.replace(/(#|$)/, (u.indexOf("?") < 0 ? "?" : "&") + "emb=1$1");
     fr.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#fff";
     document.body.appendChild(fr);
   }
   window.addEventListener("message", function (e) {
-    var d = e.data; if (!d || !d.rumiyoPr) return;
+    var d = e.data; if (!d) return;
+    if (typeof d.rumiyoGo === "string" && d.rumiyoGo.indexOf(location.origin + "/") === 0) { location.replace(d.rumiyoGo); return; }   // dars tugadi: Rumiyo (fayllari tayyor) darrov ochiladi
+    if (d.csReq && e.origin === "https://shoxrux56.github.io") {     // dars ichidagi yutuqlar Telegram bulutiga shu sahifa orqali yoziladi
+      var cs = window.Telegram && Telegram.WebApp && Telegram.WebApp.CloudStorage, src = e.source;
+      var rep = function (err, val) { try { src.postMessage({ csRes: d.csReq, err: err || null, val: val }, e.origin); } catch (x) {} };
+      if (!cs || ["getKeys", "getItems", "setItem"].indexOf(d.op) < 0 || !cs[d.op]) return rep("no");
+      try { cs[d.op].apply(cs, (d.args || []).concat([rep])); } catch (x) { rep("err"); }
+      return;
+    }
+    if (!d.rumiyoPr) return;
     var fr = $("ptest"); if (fr) fr.remove(); document.documentElement.classList.remove("pfirst");
     window.dispatchEvent(new Event("ptest-done"));      // endi 3D ustoz quriladi
     placementDone(typeof d.rumiyoPr === "string" ? d.rumiyoPr : JSON.stringify(d.rumiyoPr));
@@ -782,7 +793,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
       /* test yechilayotganda 3D chizilmaydi (telefonni qiynab, testni qotirardi): fayllar faqat yuklab qo'yiladi, sahna test tugagach quriladi */
       host.classList.add("vrm-eng");
       cur = { stub: 1, set: function () {}, talking: function () {}, analyser: function () {}, enter: function () {}, destroy: function () {} };
-      try { fetch((window.RUMIYO_3D || "vrm/") + "ustoz-f1.vrm.gz?v=3").catch(function () {}); } catch (e) {}
+      try { ["ustoz-f1.vrm.gz?v=3", "anim/idle.vrma.gz?v=1"].forEach(function (f) { fetch((window.RUMIYO_3D || "vrm/") + f).catch(function () {}); }); } catch (e) {}
       window.addEventListener("ptest-done", function () {
         if (window.RumiyoVRM) make3d();
         else window.addEventListener("rumiyo-vrm", function once() { window.removeEventListener("rumiyo-vrm", once); make3d(); });
@@ -900,7 +911,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     if (!j || !j.ok) return;
     if (j.token) {       // dars allaqachon tugagan: darsdan keyingi suhbatga o'tamiz
       token = j.token; parseTI(); try { history.replaceState(null, "", location.pathname + "?t=" + encodeURIComponent(token) + location.hash); } catch (e) {}
-      var tp = document.getElementById("h-topic"); if (tp) tp.textContent = EN ? "Lesson done! Now we say today's sentences aloud and chat. Allow the microphone." : "Dars tugadi! Endi bugungi gaplarni birga aytamiz va suhbatlashamiz. Mikrofonga ruxsat bering.";
+      var tp = document.getElementById("h-topic"); if (tp) tp.textContent = EN ? "Lesson done! 🎉 Now a 1-minute story and 3 questions. Tap the microphone." : "Dars tugadi! 🎉 Endi 1 daqiqalik hikoya va 3 ta savol. Mikrofonni bosing.";
     }
     showStreak(j.streak || 0, !!j.streak_today);
     if (!j.token && (j.greeted || greetedLocal()) && TI.h !== 3 && TI.h !== 6 && TI.h !== 8 && lessonUrl()) cameBack();
