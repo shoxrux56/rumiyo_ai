@@ -789,7 +789,8 @@ async def bank_mistakes(uid, lang, turns):
         else:
             db.execute("INSERT INTO mbank(u, lg, ru, uz, ts, st, due) VALUES(?,?,?,?,?,0,?)", (uid, lang, t, uz, int(time.time()), d + 1))
             have[k] = -1
-    db.commit()
+    db.execute("DELETE FROM mbank WHERE u=? AND lg=? AND id NOT IN (SELECT id FROM mbank WHERE u=? AND lg=? ORDER BY st, ts DESC LIMIT 60)", (uid, lang, uid, lang))
+    db.commit()      # bir odamda ko'pi bilan 60 ta: eng yaxshi o'rganilgan eskilari chiqib ketadi
 
 
 def mb_facts(uid, lang):
@@ -829,6 +830,10 @@ async def mb_post(request):
     if not r:
         return _cors(web.json_response({"ok": False}, status=404))
     st, lap = r
+    if ok and st >= 5:          # 30 kunlik oraliqdan keyin ham esida: o'rganildi, bazadan o'chadi
+        db.execute("DELETE FROM mbank WHERE id=?", (i,))
+        db.commit()
+        return _cors(web.json_response({"ok": True}))
     if ok:
         st = min(5, st + 1)
         due = dnum() + (1, 2, 4, 8, 16, 30)[st]
