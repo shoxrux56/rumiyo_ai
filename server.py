@@ -1501,9 +1501,12 @@ async def live_open(http, sysmsg, voice=None, tools=None, premium=False):
             LAST_ERR["live"] = str(data)[:110].replace("\n", " ") or ("close %s" % getattr(up, "close_code", ""))
             if "API key" in str(data) or "PERMISSION" in str(data) or "UNAUTH" in str(data):
                 key_bad[k] = time.time()
+            elif re.search(r"RESOURCE_EXHAUSTED|quota|429|rate limit|Too Many|exceeded", str(data), re.I) or getattr(up, "close_code", None) in (1011, 1013):
+                key_bad[k] = time.time() + 240      # limiti tugagan kalit 5 daqiqa chetlab o'tiladi: keyingi odamlar uni sinab vaqt yo'qotmaydi
         except Exception as e:
             print("LIVE ulanish xato:", type(e).__name__, str(e)[:160])
             LAST_ERR["live"] = "%s %s" % (type(e).__name__, str(e)[:90])
+            key_bad[k] = time.time() - 30           # tarmoq xatosi: 30 s chetlab o'tiladi
         if up is not None and not up.closed:
             await up.close()
         if mdl == LIVE_MODEL_PAID != LIVE_MODEL:
