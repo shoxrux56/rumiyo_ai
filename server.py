@@ -2958,6 +2958,7 @@ def add_routes(app, prefix=""):
     app.router.add_post(p + "/admin/sync", admin_sync)
     app.router.add_get(p + "/admin/count", admin_count)
     app.router.add_get(p + "/admin/mem", admin_mem)
+    app.router.add_post(p + "/admin/ladder", admin_ladder)
     app.router.add_post(p + "/admin/mem", admin_mem_restore)
     app.router.add_post(p + "/admin/keys", admin_keys)
     app.router.add_post(p + "/admin/voice", admin_voice)
@@ -3071,6 +3072,45 @@ async def admin_mem_restore(request):
             print("xotira tiklash:", type(e).__name__)
     db.commit()
     return web.json_response({"ok": True, "n": len(users)})
+
+
+async def admin_ladder(request):
+    """Bot: og'zaki zinapoya. Bitta ovozli javobni baholaydi (savolni tushundimi, maqsad tilda ma'noli javob berdimi)."""
+    if not is_admin(request):
+        return denied()
+    try:
+        b = await request.json()
+        q, lang, raw = str(b["q"])[:300], ("en" if b.get("lang") == "en" else "ru"), base64.b64decode(b["audio"])
+    except Exception:
+        return web.json_response({"ok": False, "error": "bad"}, status=400)
+    tl = "English" if lang == "en" else "Russian"
+    prompt = ("You are an examiner of spoken %s for Uzbek learners. The learner was asked: \"%s\". Listen to their voice answer.\n"
+              "Return ONLY JSON: {\"said\": \"exact transcript of what they said\", \"pass\": true/false, \"idk\": true/false, "
+              "\"words\": number of %s words they said, \"errors\": number of grammar/word mistakes, \"tip\": \"one short Uzbek sentence: what was good or the main mistake\"}.\n"
+              "pass = true only if they understood the question and answered it in %s with at least a short meaningful phrase (small mistakes are OK). "
+              "Answering in Uzbek, silence, noise, unrelated words or only repeating the question = false. idk = true if they said they don't know (bilmayman, не знаю, I don't know) or stayed silent."
+              % (tl, q, tl, tl))
+    body = {"contents": [{"role": "user", "parts": [{"text": prompt}, {"inline_data": {"mime_type": str(b.get("mime") or "audio/ogg"), "data": base64.b64encode(raw).decode()}}]}],
+            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 400, "responseMimeType": "application/json"}}
+    async with aiohttp.ClientSession() as http:
+        for m in GEMINI_MODELS:
+            for k in rotated("gemini"):
+                try:
+                    st, j = await gem_call(http, m, k, body)
+                except (aiohttp.ClientError, asyncio.TimeoutError):
+                    continue
+                if st != 200:
+                    if st in (401, 403):
+                        key_bad[k] = time.time()
+                    continue
+                try:
+                    t = "".join(x.get("text", "") for x in j["candidates"][0]["content"]["parts"])
+                    o = json.loads(re.search(r"\{.*\}", t, re.S).group(0))
+                except Exception:
+                    continue
+                return web.json_response({"ok": True, "pass": bool(o.get("pass")), "idk": bool(o.get("idk")), "said": str(o.get("said") or "")[:300],
+                                          "words": int(o.get("words") or 0), "errors": int(o.get("errors") or 0), "tip": str(o.get("tip") or "")[:200]})
+    return web.json_response({"ok": False, "error": "busy"})
 
 
 def db_clean():
