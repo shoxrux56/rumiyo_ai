@@ -75,6 +75,8 @@ try:
 except sqlite3.OperationalError:
     pass
 db.execute("CREATE TABLE IF NOT EXISTS smeta(k TEXT PRIMARY KEY, v TEXT)")
+for _ix in ("lres(u, ts)", "pres(u)", "wweak(u)", "mbank(u, lg, due)"):     # ko'p odam bo'lsa ham qidiruv tez qoladi
+    db.execute("CREATE INDEX IF NOT EXISTS ix_%s ON %s" % (_ix.split("(")[0], _ix))
 db.commit()
 # baza qayta yaratilsa (Render qayta ishga tushganda) epoch o'zgaradi: bot o'z "o'qilgan raqam"ini nolga qaytaradi
 _ep = db.execute("SELECT v FROM smeta WHERE k='epoch'").fetchone()
@@ -3001,7 +3003,44 @@ def make_app():
     return app
 
 
+def db_clean():
+    """Bazani avtomatik tozalash: eskirgan kunlik yozuvlar o'chadi, jadval tez qoladi. Kerakli tarix (seriya, VIP kunlari, natijalar) saqlanadi."""
+    now = int(time.time())
+    d3 = (datetime.now(TZ) - timedelta(days=3)).strftime("%Y-%m-%d")
+    d120 = (datetime.now(TZ) - timedelta(days=120)).strftime("%Y-%m-%d")
+    n = 0
+    for k, in db.execute("SELECT k FROM smeta WHERE k LIKE 'gr:%' OR k LIKE 'm6:%'").fetchall():
+        m = re.search(r"\d{4}-\d{2}-\d{2}", k)
+        if m and m.group(0) < d3:          # kunlik salom/mashq belgilari: 3 kundan keyin kerak emas
+            db.execute("DELETE FROM smeta WHERE k=?", (k,)); n += 1
+    n += db.execute("DELETE FROM use WHERE day<?", (d120,)).rowcount                       # daqiqa hisobi: 4 oydan eskisi kerak emas
+    n += db.execute("DELETE FROM lres WHERE ts<?", (now - 200 * 86400,)).rowcount         # dars natijalari: ~7 oy
+    n += db.execute("DELETE FROM pres WHERE ts<? AND id NOT IN (SELECT MAX(id) FROM pres GROUP BY u)", (now - 30 * 86400,)).rowcount   # daraja testi: har odamning oxirgisi qoladi
+    n += db.execute("DELETE FROM wweak WHERE id NOT IN (SELECT id FROM wweak w WHERE (SELECT COUNT(*) FROM wweak x WHERE x.u=w.u AND x.id>w.id)<4)").rowcount   # haftalik sinov: oxirgi 4 tasi
+    n += db.execute("DELETE FROM mbank WHERE ts<? AND st>=3", (now - 180 * 86400,)).rowcount   # yarim yildan eski, yaxshi o'rganilgan xatolar
+    db.commit()
+    db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    if datetime.now(TZ).weekday() == 6:
+        db.execute("VACUUM")               # haftada bir marta: bo'shagan joy fayldan qaytariladi
+    db.execute("PRAGMA optimize")
+    print("BAZA tozalandi:", n, "qator")
+
+
+async def db_clean_loop():
+    await asyncio.sleep(90)
+    while True:
+        try:
+            db_clean()
+        except Exception as e:
+            print("BAZA tozalash xato:", type(e).__name__, str(e)[:120])
+        nx = datetime.now(TZ).replace(hour=4, minute=0, second=0, microsecond=0)
+        if nx <= datetime.now(TZ):
+            nx += timedelta(days=1)
+        await asyncio.sleep(max(60, (nx - datetime.now(TZ)).total_seconds()))   # har kuni tungi 4:00 da (odam kam payt)
+
+
 async def main():
+    asyncio.ensure_future(db_clean_loop())
     runner = web.AppRunner(make_app())
     await runner.setup()
     asyncio.ensure_future(clips_warm_loop())
