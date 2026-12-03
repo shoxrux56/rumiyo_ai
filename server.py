@@ -75,7 +75,9 @@ try:
 except sqlite3.OperationalError:
     pass
 db.execute("CREATE TABLE IF NOT EXISTS smeta(k TEXT PRIMARY KEY, v TEXT)")
-for _ix in ("lres(u, ts)", "pres(u)", "wweak(u)", "mbank(u, lg, due)"):     # ko'p odam bo'lsa ham qidiruv tez qoladi
+db.execute("CREATE TABLE IF NOT EXISTS xplog(u INTEGER, day TEXT, ts INTEGER, kind TEXT, pts INTEGER)")       # reyting: har bir XP alohida yozuv
+db.execute("CREATE TABLE IF NOT EXISTS uname(u INTEGER PRIMARY KEY, tg TEXT, nick TEXT, said INTEGER DEFAULT 0, lvl TEXT, ts INTEGER, sk INTEGER DEFAULT 0)")   # reytingdagi ism
+for _ix in ("lres(u, ts)", "pres(u)", "wweak(u)", "mbank(u, lg, due)", "xplog(ts)", "xplog(u, day)"):     # ko'p odam bo'lsa ham qidiruv tez qoladi
     db.execute("CREATE INDEX IF NOT EXISTS ix_%s ON %s" % (_ix.split("(")[0], _ix))
 db.commit()
 # baza qayta yaratilsa (Render qayta ishga tushganda) epoch o'zgaradi: bot o'z "o'qilgan raqam"ini nolga qaytaradi
@@ -758,6 +760,114 @@ async def update_notes(uid, hist):
         db.execute("INSERT INTO notes(user_id, text, ts) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET text=excluded.text, ts=excluded.ts",
                    (uid, txt, int(time.time())))
         db.commit()
+        await make_nick(uid, txt)
+
+
+def week0(t=None):
+    d = datetime.fromtimestamp(t or time.time(), TZ)
+    return int((d - timedelta(days=d.weekday())).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+
+
+def add_xp(uid, kind, pts, once=None):
+    """Reyting ochkosi. once = shu kalit bilan faqat bir marta (masalan «olov» kuniga bir, «d:<dars>» haftasiga bir)."""
+    try:
+        if pts <= 0:
+            return 0
+        if once and db.execute("SELECT 1 FROM xplog WHERE u=? AND kind=? AND ts>=?", (uid, once, week0() if once.startswith("d:") else int(datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()))).fetchone():
+            return 0
+        db.execute("INSERT INTO xplog(u, day, ts, kind, pts) VALUES(?,?,?,?,?)", (uid, today(), int(time.time()), once or kind, int(pts)))
+        db.commit()
+        return pts
+    except Exception as e:
+        print("xp:", type(e).__name__, e)
+        return 0
+
+
+def note_name(info):
+    """Reyting uchun: Telegram ismi (o'zgarishsiz, emoji bilan), daraja va olov. Faqat o'zgarganda yoziladi."""
+    try:
+        uid = int(info["u"])
+        tg, lvl = str(info.get("nm") or "").strip()[:32], str(info.get("l") or "")[:3]
+        try:
+            sk = lesson_streak(uid, info)[0]
+        except Exception:
+            sk = int(info.get("sk") or 0)
+        row = db.execute("SELECT tg, lvl, sk FROM uname WHERE u=?", (uid,)).fetchone()
+        if not row:
+            db.execute("INSERT INTO uname(u, tg, lvl, sk, ts) VALUES(?,?,?,?,?)", (uid, tg, lvl, sk, int(time.time())))
+        elif (tg and tg != row[0]) or (lvl and lvl != row[1]) or sk != row[2]:
+            db.execute("UPDATE uname SET tg=?, lvl=?, sk=?, ts=? WHERE u=?", (tg or row[0], lvl or row[1], sk, int(time.time()), uid))
+        else:
+            return
+        db.commit()
+    except Exception as e:
+        print("ism:", type(e).__name__, e)
+
+
+def show_name(u, tg, nick):
+    return (nick or "").strip() or (tg or "").strip() or ("O'quvchi #%s" % str(u)[-4:])
+
+
+def rumiyo_xp(w0):
+    full = 150 + ((w0 // 604800) * 37) % 60          # Rumiyo ham hafta davomida asta-sekin XP yig'adi (har hafta biroz boshqacha)
+    return int(full * min(1.0, max(0.0, (time.time() - w0) / 604800.0)))
+
+
+RANK_MIN = int(os.getenv("RANK_MIN", "20"))      # shuncha haqiqiy o'quvchi bo'lgach umumiy jadval o'zi ochiladi
+
+
+async def ai_rank(request):
+    info = verify(request.query.get("t", ""))
+    if not info:
+        return web.json_response({"ok": False}, status=401)
+    uid = int(info["u"])
+    note_name(info)
+    w0 = week0()
+    rows = db.execute("SELECT x.u, SUM(x.pts) s, n.tg, n.nick, n.lvl, n.sk FROM xplog x LEFT JOIN uname n ON n.u=x.u WHERE x.ts>=? GROUP BY x.u ORDER BY s DESC, MIN(x.ts)", (w0,)).fetchall()
+    mine = {k: v for k, v in db.execute("SELECT kind, SUM(pts) FROM xplog WHERE u=? AND ts>=? GROUP BY kind", (uid, w0))}
+    parts = {}
+    for k, v in mine.items():
+        kk = "dars" if k.startswith("d:") else "a100" if k.startswith("a:") else k
+        parts[kk] = parts.get(kk, 0) + v
+    xp = sum(parts.values())
+    last = db.execute("SELECT COALESCE(SUM(pts),0) FROM xplog WHERE u=? AND ts>=? AND ts<?", (uid, w0 - 7 * 86400, w0)).fetchone()[0]
+    me = db.execute("SELECT tg, nick, lvl, sk FROM uname WHERE u=?", (uid,)).fetchone() or ("", "", "", 0)
+    out = {"ok": True, "xp": xp, "last": last, "parts": parts, "sk": me[3] or 0, "name": show_name(uid, me[0], me[1]), "lvl": me[2] or "",
+           "rumiyo": rumiyo_xp(w0), "n": len(rows), "need": RANK_MIN, "open": len(rows) >= RANK_MIN, "ends": w0 + 7 * 86400 - int(time.time()),
+           "invite": BOT_URL.split("?")[0] + "?start=r%d" % uid}
+    if out["open"]:
+        out["rows"] = [{"name": show_name(u, tg, nk), "lvl": lv or "", "sk": sk or 0, "xp": x, "me": u == uid} for u, x, tg, nk, lv, sk in rows[:50]]
+        out["place"] = next((i + 1 for i, r in enumerate(rows) if r[0] == uid), 0)
+        if out["place"] > 50:
+            out["rows"].append({"name": out["name"], "lvl": out["lvl"], "sk": out["sk"], "xp": xp, "me": True, "pl": out["place"]})
+    return web.json_response(out)
+
+
+async def make_nick(uid, notes):
+    """Rumiyo reyting uchun MEHRIBON nik qo'yadi (qattiq ustozning suhbatdagi laqablari bu yerga chiqmaydi)."""
+    if db.execute("SELECT 1 FROM uname WHERE u=? AND COALESCE(nick,'')!=''", (uid,)).fetchone():
+        return
+    try:
+        nk = await llm([{"role": "system", "content": "Give this language learner ONE kind, funny, flattering Uzbek nickname for a PUBLIC leaderboard, 1-3 words, "
+                         "built from the notes (job, hobby, city, something they said), e.g. «Tezkor Burgut», «Dasturchi Ali», «Choyxo'r Shox». "
+                         "Never insulting, never about looks, religion, ethnicity, health or family; no swear words. Output ONLY the nickname."},
+                        {"role": "user", "content": notes}], 0.9)
+    except Exception:
+        return
+    nk = re.sub(r"[\"«»“”\n]", "", (nk or "")).strip(" .!")[:24]
+    if not nk or len(nk.split()) > 3:
+        return
+    db.execute("INSERT INTO uname(u, nick, said, ts) VALUES(?,?,0,?) ON CONFLICT(u) DO UPDATE SET nick=excluded.nick, said=0", (uid, nk, int(time.time())))
+    db.commit()
+
+
+def nick_fact(uid):
+    r = db.execute("SELECT nick FROM uname WHERE u=? AND COALESCE(nick,'')!='' AND said=0", (uid,)).fetchone()
+    if not r:
+        return ""
+    db.execute("UPDATE uname SET said=1 WHERE u=?", (uid,)); db.commit()
+    return ("\nLEADERBOARD NICKNAME: you gave this learner the nickname «%s» on the rating board (the 🏆 Reyting tab at the bottom). "
+            "Early in this talk tell them once, happily, in one short sentence (e.g. «Reytingda seni \"%s\" deb yozib qo'ydim!»).\n" % (r[0], r[0]))
 
 
 def dnum():
@@ -845,6 +955,8 @@ async def mb_post(request):
     if not r:
         return _cors(web.json_response({"ok": False}, status=404))
     st, lap = r
+    if ok:
+        add_xp(int(info["u"]), "anki", 2)
     if ok and st >= 5:          # 30 kunlik oraliqdan keyin ham esida: o'rganildi, bazadan o'chadi
         db.execute("DELETE FROM mbank WHERE id=?", (i,))
         db.commit()
@@ -1749,6 +1861,7 @@ async def ai_live(request):
     if not vip_ok(info):
         await j({"t": "error", "error": "Ovozli suhbat VIP uchun. Botda 💎 VIP ga o'ting."}); await ws.close(); return ws
     uid = int(info["u"])
+    note_name(info)
     left0 = left_for(uid)
     talked_today = left0 < daily_secs()               # bugun allaqachon gaplashgan: qayta salom bermaymiz
     if int(info.get("h") or 0) == 5:
@@ -1796,7 +1909,7 @@ async def ai_live(request):
     if mode not in (5,):
         sysmsg += (("" if info.get("rc") == "s" else RAPPORT)) + HUMAN_SPEECH + char_lines(info) + hist_facts(uid, info)
         if mode in (0, 6):
-            sysmsg += mb_facts(uid, lg(info))
+            sysmsg += mb_facts(uid, lg(info)) + nick_fact(uid)
         if mode == 6 and info.get("i"):   # shu dars uchun bugun suhbat bo'lganmi: chiqib ketib qaytgan bo'lsa, mashq boshidan boshlanmaydi
             _rk = "m6:%s:%s:%s" % (uid, info.get("i"), today())
             if db.execute("SELECT 1 FROM smeta WHERE k=?", (_rk,)).fetchone():
@@ -1992,6 +2105,7 @@ async def ai_live(request):
                         try:
                             a = fc.get("args") or {}
                             wk = [re.sub(r"\s+", " ", str(x)).strip()[:80] for x in (a.get("weak") or [])[:4] if str(x).strip()]
+                            add_xp(uid, "hafta", 3 * int(a.get("correct") or 0))
                             db.execute("INSERT INTO wweak(u, correct, total, weak, ts) VALUES(?,?,?,?,?)",
                                        (uid, int(a.get("correct") or 0), int(a.get("total") or 0), json.dumps(wk, ensure_ascii=False), int(time.time())))
                             db.commit()
@@ -2096,6 +2210,11 @@ async def ai_live(request):
                 pass
     if mode != 5:
         add_use(uid, max(1, elapsed))      # kirish va test suhbati ham umumiy 10 daqiqalik hisobdan ketadi
+    try:
+        got = db.execute("SELECT COALESCE(SUM(pts),0) FROM xplog WHERE u=? AND day=? AND kind='suhbat'", (uid, today())).fetchone()[0]
+        add_xp(uid, "suhbat", min(15 - got, int(elapsed) // 60))     # har daqiqa +1, kuniga ko'pi bilan 15
+    except Exception:
+        pass
     for who, txt in turns:
         ses["hist"].append({"role": "user" if who == "u" else "assistant", "content": txt if who == "u" else f"UZ: {txt}\nRU: "})
     ses["hist"] = ses["hist"][-mem_msgs():]
@@ -2133,6 +2252,15 @@ async def lesson_result(request):
     if not dup:
         db.execute("INSERT INTO lres(u, lid, s, n, ts, w) VALUES(?,?,?,?,?,?)", (uid, lid, sc, n, int(time.time()), json.dumps(w, ensure_ascii=False) if w else None))
         db.commit()
+        if add_xp(uid, "dars", 20, once="d:%d" % lid):           # bir dars haftasiga bir marta XP beradi (qayta o'qib "fermerlik" yo'q)
+            if sc == n:
+                add_xp(uid, "a100", 10, once="a:%d" % lid)
+        try:
+            sk, _ = lesson_streak(uid, info)
+            add_xp(uid, "olov", min(30, max(1, sk)), once="olov")      # olov qancha uzun bo'lsa, shuncha XP (ko'pi bilan 30), kuniga bir marta
+        except Exception:
+            pass
+    note_name(info)
     new = dict(info)
     new.pop("h", None)
     if vip_ok(info) and info.get("d"):
@@ -2460,6 +2588,7 @@ async def ai_me(request):
     if not info:
         return web.json_response({"ok": False}, status=401)
     uid = int(info["u"])
+    note_name(info)
     a, c, left = resolve_pick(uid)
     try:
         sk, sk_today = lesson_streak(uid, info)
@@ -2946,6 +3075,7 @@ def add_routes(app, prefix=""):
     app.router.add_post(p + "/ai/turn", ai_turn)
     app.router.add_post(p + "/ai/end", ai_end)
     app.router.add_get(p + "/ai/me", ai_me)
+    app.router.add_get(p + "/ai/rank", ai_rank)
     @web.middleware
     async def _cache_mw(request, handler):
         resp = await handler(request)
@@ -3022,7 +3152,7 @@ def make_app():
 
 # ---------- O'quvchi xotirasi botda ham saqlanadi: Render qayta yonsa (baza bo'shasa) bot hammasini qaytarib yuboradi ----------
 db.execute("CREATE TABLE IF NOT EXISTS utouch(u INTEGER PRIMARY KEY, ts INTEGER)")
-for _t, _c in (("notes", "user_id"), ("upick", "user_id"), ("mbank", "u"), ("sess", "user_id")):
+for _t, _c in (("notes", "user_id"), ("upick", "user_id"), ("mbank", "u"), ("sess", "user_id"), ("xplog", "u"), ("uname", "u")):
     for _ev, _row in (("INSERT", "NEW"), ("UPDATE", "NEW"), ("DELETE", "OLD")):
         db.execute("CREATE TRIGGER IF NOT EXISTS tt_%s_%s AFTER %s ON %s BEGIN "
                    "INSERT INTO utouch(u, ts) VALUES(%s.%s, CAST(strftime('%%s','now') AS INTEGER)) ON CONFLICT(u) DO UPDATE SET ts=excluded.ts; END"
@@ -3035,7 +3165,9 @@ def mem_blob(u):
     pk = db.execute("SELECT avatar, char, ts FROM upick WHERE user_id=?", (u,)).fetchone()
     return {"u": u, "notes": list(n) if n else None, "pick": list(pk) if pk else None,
             "mb": [list(x) for x in db.execute("SELECT lg, ru, uz, ts, st, due, lap FROM mbank WHERE u=?", (u,))],
-            "sess": [x[0] for x in db.execute("SELECT day FROM sess WHERE user_id=? ORDER BY day DESC LIMIT 400", (u,))]}
+            "sess": [x[0] for x in db.execute("SELECT day FROM sess WHERE user_id=? ORDER BY day DESC LIMIT 400", (u,))],
+            "xp": [list(x) for x in db.execute("SELECT day, ts, kind, pts FROM xplog WHERE u=? AND ts>=?", (u, week0() - 7 * 86400))],
+            "nm": list(db.execute("SELECT tg, nick, said, lvl FROM uname WHERE u=?", (u,)).fetchone() or []) or None}
 
 
 async def admin_mem(request):
@@ -3068,6 +3200,12 @@ async def admin_mem_restore(request):
                     db.execute("INSERT INTO mbank(u, lg, ru, uz, ts, st, due, lap) VALUES(?,?,?,?,?,?,?,?)", (u, lg_, ru, uz, ts, st, due, lap))
             for d in (b.get("sess") or [])[:400]:
                 db.execute("INSERT OR IGNORE INTO sess(user_id, day) VALUES(?,?)", (u, str(d)[:10]))
+            for day, ts, kind, pts in (b.get("xp") or [])[:500]:
+                if not db.execute("SELECT 1 FROM xplog WHERE u=? AND ts=? AND kind=?", (u, ts, kind)).fetchone():
+                    db.execute("INSERT INTO xplog(u, day, ts, kind, pts) VALUES(?,?,?,?,?)", (u, day, ts, kind, pts))
+            if b.get("nm"):
+                tg, nick, said, lvl = (list(b["nm"]) + [None] * 4)[:4]
+                db.execute("INSERT OR IGNORE INTO uname(u, tg, nick, said, lvl, ts) VALUES(?,?,?,?,?,?)", (u, tg, nick, said or 0, lvl, int(time.time())))
         except Exception as e:
             print("xotira tiklash:", type(e).__name__)
     db.commit()
@@ -3127,7 +3265,8 @@ def db_clean():
     n += db.execute("DELETE FROM lres WHERE ts<?", (now - 200 * 86400,)).rowcount         # dars natijalari: ~7 oy
     n += db.execute("DELETE FROM pres WHERE ts<? AND id NOT IN (SELECT MAX(id) FROM pres GROUP BY u)", (now - 30 * 86400,)).rowcount   # daraja testi: har odamning oxirgisi qoladi
     n += db.execute("DELETE FROM wweak WHERE id NOT IN (SELECT id FROM wweak w WHERE (SELECT COUNT(*) FROM wweak x WHERE x.u=w.u AND x.id>w.id)<4)").rowcount   # haftalik sinov: oxirgi 4 tasi
-    n += db.execute("DELETE FROM mbank WHERE ts<? AND st>=3", (now - 180 * 86400,)).rowcount   # yarim yildan eski, yaxshi o'rganilgan xatolar
+    n += db.execute("DELETE FROM mbank WHERE ts<? AND st>=3", (now - 180 * 86400,)).rowcount
+    n += db.execute("DELETE FROM xplog WHERE ts<?", (week0() - 21 * 86400,)).rowcount          # reyting: 3 haftadan eskisi kerak emas   # yarim yildan eski, yaxshi o'rganilgan xatolar
     db.commit()
     db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     if datetime.now(TZ).weekday() == 6:

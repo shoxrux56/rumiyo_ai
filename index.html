@@ -213,6 +213,34 @@ body.tabs.stage .dock{margin-bottom:0;padding-bottom:10px}
 #tabs button.on svg{fill:currentColor;fill-opacity:.18;transform:translateY(-1px)}
 #tabs button.call .ic::after{content:"";position:absolute;top:2px;left:calc(50% + 14px);width:12px;height:12px;border-radius:50%;background:#ff4b4b;border:2px solid #fff;animation:tbping 1.2s infinite}
 @keyframes tbping{50%{transform:scale(1.3)}}
+#rank{position:fixed;left:0;right:0;top:0;bottom:var(--tabh);z-index:59;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#fff7e6,#f3ecff 60%);color:#2b2140;font-family:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#rank .rh{position:sticky;top:0;z-index:2;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));background:#fff;box-shadow:0 4px 18px rgba(60,40,120,.12);display:flex;align-items:center;gap:12px}
+#rank .rh .cup{flex:none;width:54px;height:54px;border-radius:18px;display:grid;place-items:center;font-size:30px;background:linear-gradient(160deg,#ffd84d,#ffb200);box-shadow:0 4px 0 #d99400}
+#rank .rh b{display:block;font-size:18px;font-weight:900;color:#3b2a5c}
+#rank .rh span{display:block;font-size:12.5px;color:#6d5f86;font-weight:700;margin-top:2px}
+#rank .rb{max-width:480px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px}
+#rank .card{background:#fff;border-radius:20px;padding:16px;box-shadow:0 4px 0 #e5dcf3,0 8px 20px rgba(60,40,120,.08)}
+#rank .big{display:flex;align-items:baseline;gap:8px;font-weight:900}
+#rank .big b{font-size:44px;line-height:1;color:#ff8a00}
+#rank .big small{font-size:15px;color:#6d5f86}
+#rank .vs{display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-weight:800;font-size:14px;color:#4b3d66}
+#rank .bar{height:12px;border-radius:99px;background:#eee6f7;overflow:hidden;margin-top:8px}
+#rank .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffb200,#ff6a00)}
+#rank .row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #f1ebf8;font-weight:800;min-width:0}
+#rank .row:last-child{border-bottom:0}
+#rank .row .pl{flex:none;width:28px;text-align:center;font-weight:900;color:#8b7fa3}
+#rank .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rank .row .nm small{color:#8b7fa3;font-weight:700;margin-left:6px}
+#rank .row .xp{flex:none;color:#ff7a00;font-weight:900}
+#rank .row.me{background:#fff3d6;border-radius:12px;padding-left:8px;padding-right:8px}
+#rank .row.rm .nm{color:#c2185b}
+#rank .row.gh{opacity:.7}
+#rank .parts{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-weight:700;font-size:14px;color:#4b3d66;margin-top:8px}
+#rank .parts b{color:#ff7a00}
+#rank .inv{display:block;text-align:center;text-decoration:none;padding:14px;border-radius:16px;font-weight:900;color:#fff;background:linear-gradient(135deg,#58cc02,#46a302);box-shadow:0 5px 0 #3a8a00}
+#rank .note{font-size:13px;color:#6d5f86;font-weight:700;text-align:center}
+#tabs button.on[data-t=rank]{color:#e08a00}
+#tabs button.on[data-t=rank] .ic{background:#fff0cc}
 #les{position:fixed;left:0;right:0;top:0;bottom:var(--tabh);z-index:59;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#eaf3ff url("https://shoxrux56.github.io/trener/rumiyo3d/bg-path.webp") center top/cover no-repeat;color:#2b2140;font-family:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #les .lh{position:sticky;top:0;z-index:3;margin:0;padding:calc(10px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) 12px max(14px,env(safe-area-inset-left,0px));background:#fff;box-shadow:0 4px 18px rgba(60,40,120,.12);display:flex;align-items:center;gap:12px}
 #les .lv{flex:none;width:58px;height:58px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(160deg,#ffd84d,#ffb200);color:#7a4a00;font:900 22px/1 system-ui,sans-serif;box-shadow:0 4px 0 #d99400,inset 0 2px 0 rgba(255,255,255,.6)}
@@ -955,6 +983,39 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     if (!TI.x || !d) return "";
     return /[?&]d=\d+/.test(TI.x) ? TI.x.replace(/([?&]d=)\d+/, "$1" + d) : TI.x + (TI.x.indexOf("?") < 0 ? "?" : "&") + "d=" + d;
   }
+  function rEsc(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function buildRank() {
+    var el = $("rank"); if (!el) return;
+    if (!el.innerHTML) el.innerHTML = '<div class="rh"><div class="cup">🏆</div><div><b>Haftalik reyting</b><span>Yuklanmoqda…</span></div></div>';
+    fetch("ai/rank?t=" + encodeURIComponent(token), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) { el.querySelector(".rh span").textContent = "Hozir ochilmadi. Keyinroq qayta kiring."; return; }
+      var d = Math.floor(j.ends / 86400), hh = Math.floor((j.ends % 86400) / 3600);
+      var h = '<div class="rh"><div class="cup">🏆</div><div><b>Haftalik reyting</b><span>Dushanbagacha ' + (d ? d + " kun " : "") + hh + ' soat · hamma noldan boshlaydi</span></div></div><div class="rb">';
+      var gap = j.rumiyo - j.xp, mx = Math.max(j.xp, j.rumiyo, 1);
+      h += '<div class="card"><div class="big"><b>' + j.xp + '</b><small>XP bu hafta</small></div>' +
+        '<div class="vs"><span>O\'tgan hafta: ' + j.last + ' XP</span><span>🔥 ' + j.sk + ' kun</span></div>' +
+        '<div class="vs" style="margin-top:14px"><span>👩‍🏫 Rumiyo: ' + j.rumiyo + ' XP</span><span>' + (gap > 0 ? "Yetishga " + gap + " XP" : "Siz oldindasiz! 😎") + '</span></div>' +
+        '<div class="bar"><i style="width:' + Math.round(100 * j.xp / mx) + '%"></i></div></div>';
+      if (j.open && j.rows) {
+        var rows = j.rows.slice(), rm = { name: "👩‍🏫 Rumiyo (ustoz)", xp: j.rumiyo, rm: 1 }, gh = { name: "Siz (o'tgan hafta)", xp: j.last, gh: 1 };
+        rows.push(rm); if (j.last) rows.push(gh);
+        rows.sort(function (a, b) { return b.xp - a.xp; });
+        var pl = 0;
+        h += '<div class="card">' + rows.map(function (r) { if (!r.rm && !r.gh) pl++;
+          return '<div class="row' + (r.me ? " me" : "") + (r.rm ? " rm" : "") + (r.gh ? " gh" : "") + '"><span class="pl">' + (r.rm || r.gh ? "·" : (r.pl || pl)) + '</span>' +
+            '<span class="nm">' + rEsc(r.name) + (r.lvl ? '<small>' + rEsc(r.lvl) + (r.sk ? " · 🔥" + r.sk : "") + '</small>' : "") + '</span><span class="xp">' + r.xp + '</span></div>'; }).join("") + '</div>';
+      } else {
+        h += '<div class="card"><b>XP qanday yig\'iladi</b><div class="parts">' +
+          [["📖 Dars tugatish", "+20"], ["💯 Testda 100%", "+10"], ["🔥 Olov (har kuni)", "+kun soni (30 gacha)"], ["🗣 Rumiyo bilan suhbat", "+1/daqiqa"], ["🔁 Takrorlash", "+2"], ["📝 Haftalik sinov", "+3 har javob"]]
+            .map(function (x) { return "<span>" + x[0] + "</span><b>" + x[1] + "</b>"; }).join("") + '</div></div>' +
+          '<div class="note">Umumiy jadval ' + j.need + ' ta o\'quvchi bo\'lganda ochiladi (hozir ' + j.n + ' ta). Do\'stlaringizni chaqiring!</div>';
+      }
+      var share = "https://t.me/share/url?url=" + encodeURIComponent(j.invite) + "&text=" + encodeURIComponent("Men Rumiyo bilan til o'rganyapman, bu hafta " + j.xp + " XP yig'dim! Sen ham qo'shil, kim ko'p yig'arkan? 🔥");
+      h += '<a class="inv" href="' + share + '" target="_blank" rel="noopener">👥 Do\'stni chaqirish</a></div>';
+      el.innerHTML = h;
+      var iv = el.querySelector(".inv"); if (iv) iv.onclick = function (e) { try { var tw = window.Telegram && Telegram.WebApp; if (tw && tw.openTelegramLink) { e.preventDefault(); tw.openTelegramLink(iv.href); } } catch (x) {} };
+    }).catch(function () { var s = el.querySelector(".rh span"); if (s) s.textContent = "Internet yo'q. Keyinroq qayta kiring."; });
+  }
   function buildPath() {
     var el = $("les"); if (!el) return;
     var lv = TI.l || "A1", pz = TI.pz || [], k = Math.max(1, +TI.k || 1), tot = Math.max(pz.length, k);
@@ -1012,6 +1073,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     LES.on = t === "les";
     var el = $("les"); if (!el) return;
     el.hidden = !LES.on;
+    var rk = $("rank"); if (rk) { rk.hidden = t !== "rank"; if (t === "rank") buildRank(); }
     [].forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.classList.toggle("on", b.dataset.t === t); });
     if (LES.on) {
       var tb = document.querySelector('#tabs [data-t=les]'); if (tb) tb.classList.remove("call");
@@ -1023,10 +1085,12 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     if ($("tabs") || !TI.u || TI.h === 3) return;
     var nav = document.createElement("nav"); nav.id = "tabs";
     nav.innerHTML = '<button data-t="chat" class="on" aria-label="Suhbat"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 9.5h.01M12 9.5h.01M15.5 9.5h.01" stroke-width="3"/></svg></span>Suhbat</button>' +
-      '<button data-t="les" aria-label="Darslar"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.3 5 7.9 4.3 4.5 4.5v13c3.4-.2 5.8.5 7.5 2 1.7-1.5 4.1-2.2 7.5-2v-13c-3.4-.2-5.8.5-7.5 2z"/><path d="M12 6.5v13"/></svg></span>Darslar</button>';
+      '<button data-t="les" aria-label="Darslar"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 6.5C10.3 5 7.9 4.3 4.5 4.5v13c3.4-.2 5.8.5 7.5 2 1.7-1.5 4.1-2.2 7.5-2v-13c-3.4-.2-5.8.5-7.5 2z"/><path d="M12 6.5v13"/></svg></span>Darslar</button>' +
+      '<button data-t="rank" aria-label="Reyting"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg></span>Reyting</button>';
     nav.onclick = function (e) { var b = e.target.closest && e.target.closest("button"); if (b) showTab(b.dataset.t); };
     var sec = document.createElement("section"); sec.id = "les"; sec.hidden = true;
-    document.body.appendChild(sec); document.body.appendChild(nav); document.body.classList.add("tabs");
+    var rsec = document.createElement("section"); rsec.id = "rank"; rsec.hidden = true;
+    document.body.appendChild(sec); document.body.appendChild(rsec); document.body.appendChild(nav); document.body.classList.add("tabs");
   }
   // kirish suhbatida: Rumiyo mavzuni aytgach "Darsni boshlash" tugmasi chiqadi
   function showLessonBtn() {
