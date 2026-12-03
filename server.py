@@ -924,14 +924,12 @@ CHAR_TAGS = {"w": "#iliq", "s": "#qattiq"}
 CONT_NOTE = ("\n\nCONTINUATION (overrides the opening/greeting instructions above): this is the SAME call, the line dropped for a second and is back. "
              "Do NOT greet, do NOT introduce yourself, do NOT mention any break. Continue naturally from the conversation below. "
              "For the next few turns keep your character but use only mild, clean words (no swearing at all), then go on as before.\nCONVERSATION SO FAR:\n")
-BAD_WORDS = re.compile(r"(?i)(\bsik|qo.?taq|jalab|dalbay|onang|онан|\bxuy|хуй|бля|пизд|\bеб|ёб|сука|мудак|gandon|гандон|\bkot\b|\bам\b|\bam\b|\bqo.?y\b)")
 
 
 def char_lines(info):
     strict = info.get("rc") == "s"
     tag = CHAR_TAGS["s" if strict else "w"]
     ls = G.special(tag) + (G.special("#jahl") if strict else [])     # eski «Jahl gaplari» ham Qattiq ustozniki
-    ls = [r for r in ls if not BAD_WORDS.search(r)]      # behayo so'zli gaplar berilmaydi: Gemini xavfsizlik filtri ovozni uzmasin
     if not ls:
         return ""
     ls = random.sample(ls, min(8, len(ls)))
