@@ -823,7 +823,7 @@ async def ai_rank(request):
     uid = int(info["u"])
     note_name(info)
     w0 = week0()
-    rows = db.execute("SELECT x.u, SUM(x.pts) s, n.tg, n.nick, n.lvl, n.sk FROM xplog x LEFT JOIN uname n ON n.u=x.u WHERE x.ts>=? GROUP BY x.u ORDER BY s DESC, MIN(x.ts)", (w0,)).fetchall()
+    rows = db.execute("SELECT x.u, SUM(x.pts) s, n.tg, n.nick, n.lvl, n.sk FROM xplog x LEFT JOIN uname n ON n.u=x.u WHERE x.ts>=? AND (x.kind!='test' OR ?) GROUP BY x.u ORDER BY s DESC, MIN(x.ts)", (w0, 0 if os.getenv("RENDER") else 1)).fetchall()
     mine = {k: v for k, v in db.execute("SELECT kind, SUM(pts) FROM xplog WHERE u=? AND ts>=? GROUP BY kind", (uid, w0))}
     parts = {}
     for k, v in mine.items():
