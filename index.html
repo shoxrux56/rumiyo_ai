@@ -22,6 +22,9 @@
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=21" as="script" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/ustoz-f1.vrm.gz?v=3" as="fetch" crossorigin>
 <link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/bg-room.webp" as="image">
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/poster-f1.webp" as="image">
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=21" as="script" crossorigin>
+<link rel="preload" href="https://shoxrux56.github.io/trener/rumiyo3d/anim/idle.vrma.gz?v=1" as="fetch" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap" media="print" onload="this.media='all'">
 <style>
@@ -369,6 +372,11 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
  body.app.stage .capme{font-size:11px;padding:4px 10px}
  #apphdr #b-end{width:30px;height:30px;border-radius:10px;font-size:14px}
 }
+/* 3D yuklanguncha ustozning rasmi darrov ko'rinadi (odam «qotib qoldi» deb o'ylamasin), 3D tayyor bo'lgach silliq almashadi */
+body.app .av.vrm-eng:not(.vrm-ready){background:url("https://shoxrux56.github.io/trener/rumiyo3d/poster-f1.webp") center 55%/auto 94% no-repeat!important}
+.av.vrm-eng canvas{opacity:0;transition:opacity .45s}.av.vrm-ready canvas{opacity:1}
+body.app .vrm-eng:not(.vrm-ready)::after{content:"Ustoz kelyapti…";top:auto;bottom:6px;left:50%;right:auto;transform:translateX(-50%);background:rgba(255,255,255,.92);color:#3b2a5c;text-shadow:none;font:800 12px/1 Nunito,system-ui,sans-serif;padding:6px 12px;border-radius:99px;box-shadow:0 2px 8px rgba(0,0,0,.15);animation:avld 1.2s ease-in-out infinite alternate}
+@keyframes avld{to{opacity:.55}}
 </style>
 </head>
 <body>
@@ -426,8 +434,13 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
 
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="try{Telegram.WebApp.ready();Telegram.WebApp.expand()}catch(e){}"></script>
 <!-- 3D ustoz GitHub Pages'dan (server yuklanmaydi); u ochilmasa, Render'dagi nusxasi -->
-<script src="https://shoxrux56.github.io/trener/rumiyo3d/rumiyo-vrm.js?v=21" crossorigin></script>
-<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/"; if (!window.RumiyoVRM) { window.RUMIYO_3D = ""; document.write('<script src="vrm/rumiyo-vrm.js?v=21"><\/script>'); }</script>
+<script>window.RUMIYO_3D = "https://shoxrux56.github.io/trener/rumiyo3d/";
+  /* 3D dasturi fonda yuklanadi: sahifa (tugmalar, ustozning rasmi) darrov ishlaydi. GitHub ochilmasa — Render dagi nusxa */
+  (function () { function add(src, fb) { var e = document.createElement("script"); e.src = src; e.async = true; if (fb) e.crossOrigin = "anonymous";
+      e.onload = function () { window.dispatchEvent(new Event("rumiyo-vrm")); };
+      e.onerror = function () { if (fb) { window.RUMIYO_3D = ""; add("vrm/rumiyo-vrm.js?v=21", false); } else window.dispatchEvent(new Event("rumiyo-vrm")); };
+      document.head.appendChild(e); }
+    add(window.RUMIYO_3D + "rumiyo-vrm.js?v=21", true); })();</script>
 <script>
 (function () {
   "use strict";
@@ -642,20 +655,32 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
       }
       cur.talking(st.talking);
     }
-    try {
-      if (LITE || !window.RumiyoVRM || !webgl()) throw 0;
-      curUrl = AV[P.a].vrm; cur = RumiyoVRM.create(host, { url: curUrl }); host.classList.add("vrm-eng");
-      cur.onFail(function () { useSvg(); });
-      if (cur.friendly) cur.friendly(soft());
-    } catch (e) { useSvg(); }
+    function make3d() {
+      try {
+        if (LITE || !window.RumiyoVRM || !webgl()) throw 0;
+        AV.f1.vrm = (window.RUMIYO_3D || "vrm/") + "ustoz-f1.vrm?v=3";
+        [].forEach.call(host.querySelectorAll(".avimg"), function (x) { x.remove(); });
+        curUrl = AV[P.a].vrm; cur = RumiyoVRM.create(host, { url: curUrl }); host.classList.add("vrm-eng");
+        cur.onFail(function () { useSvg(); });
+        if (cur.friendly) cur.friendly(soft());
+        cur.set(st.emo); cur.talking(st.talking); if (st.ana) cur.analyser(st.ana); if (st.view && cur.setView) cur.setView(st.view, st.vz);
+      } catch (e) { useSvg(); }
+    }
+    if (window.RumiyoVRM) make3d();
+    else if (!webgl()) useSvg();
+    else {     // dastur hali yuklanmoqda: ustozning rasmi turadi, tayyor bo'lgach 3D o'zi almashadi
+      host.classList.add("vrm-eng");
+      cur = { stub: 1, set: function () {}, talking: function () {}, analyser: function () {}, enter: function () {}, destroy: function () {} };
+      window.addEventListener("rumiyo-vrm", function once() { window.removeEventListener("rumiyo-vrm", once); make3d(); });
+    }
     var api = {
       set: function (n) { st.emo = n; cur.set(n); }, talking: function (v) { st.talking = !!v; cur.talking(v); },
       analyser: function (a) { st.ana = a || null; cur.analyser(a); }, enter: function () { cur.enter(); },
       react: function (n) { if (cur.react) cur.react(n); },
       poke: function (x, y) { return cur.poke ? cur.poke(x, y) : ""; },
       listening: function (on, lv) { if (cur.listening) cur.listening(on, lv); },
-      view: function (v, z) { if (cur.setView) { cur.setView(v, z); return true; } return false; },
-      model: function (u, fr) { if (!cur.setModel) { if (u !== curUrl) { curUrl = u; useSvg(); } return; } if (cur.setModel) { cur.friendly(fr); if (u !== curUrl) { curUrl = u; clearTimeout(mt); mt = setTimeout(function () { try { cur.setModel(u); } catch (e) {} }, 180); } } },
+      view: function (v, z) { st.view = v; st.vz = z; if (cur.setView) { cur.setView(v, z); return true; } return !cur.poke && host.classList.contains("vrm-eng"); },
+      model: function (u, fr) { if (cur.stub) return; if (!cur.setModel) { if (u !== curUrl) { curUrl = u; useSvg(); } return; } if (cur.setModel) { cur.friendly(fr); if (u !== curUrl) { curUrl = u; clearTimeout(mt); mt = setTimeout(function () { try { cur.setModel(u); } catch (e) {} }, 180); } } },
       lite: function () { useSvg(); }
     };
     Object.keys(api).forEach(function (k) { var f = api[k]; api[k] = function () { try { return f.apply(this, arguments); } catch (e) { return false; } }; });
@@ -867,7 +892,7 @@ body.app:not(.stage) #apphdr #b-end{display:none!important}
     var tt = document.createElement("div"); tt.className = "ht";
     tt.innerHTML = '<b>Rumiyo</b><span></span>';
     var lno = TI.k; try { var pz0 = TI.pz || []; if (pz0.length === 2 && pz0[1] < 0) lno = TI.f && TI.d ? (TI.d - pz0[0] + 1) : TI.k; else if (TI.f && TI.d && pz0.indexOf(+TI.d) >= 0) lno = pz0.indexOf(+TI.d) + 1; } catch (e) {}
-    tt.querySelector("span").textContent = (EN ? "🇬🇧 " : "🇷🇺 ") + (TI.l ? TI.l + (lno ? " · " + lno + "-dars" : "") : (EN ? "Ingliz tili" : "Rus tili"));
+    tt.querySelector("span").textContent = (EN ? "🇬🇧 " : "🇷🇺 ") + (TI.h === 3 ? "Daraja testi" : TI.l ? TI.l + (lno ? " · " + lno + "-dars" : "") : (EN ? "Ingliz tili" : "Rus tili"));
     var hr = document.createElement("div"); hr.className = "hr";
     var chg = $("b-chg"); if (chg) hr.appendChild(chg);
     var chip = document.querySelector("#s-chat .bar .chip"); if (chip) { if (chip.firstChild && chip.firstChild.nodeType === 3) chip.firstChild.textContent = "⏱"; hr.appendChild(chip); }

@@ -8,3 +8,4 @@ keys.json
 *.db-wal
 clips/*.wav
 vrm/**/*.gz
+index.html.gz

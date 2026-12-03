@@ -429,15 +429,18 @@ async def tts_safe(text, emo="normal", voice=None):
 _days = {"ru": {"ts": 0, "map": {}}, "en": {"ts": 0, "map": {}}}
 
 
-async def day_info(d, lang="ru"):
-    """Trenerdagi d-kun: {"t": mavzu, "i": [[id, ru|en, uz, emoji], ...]} yoki None. lang: rus yoki ingliz Trener."""
-    if not d:
-        return None
-    dd = _days["en" if lang == "en" else "ru"]
-    if time.time() - dd["ts"] > 3600 or not dd["map"]:
+_DAYS_LOCK = {}
+
+
+async def _days_refresh(key, url):
+    lock = _DAYS_LOCK.setdefault(key, asyncio.Lock())
+    if lock.locked():
+        return
+    async with lock:
+        dd = _days[key]
         try:
             async with aiohttp.ClientSession() as http:
-                async with http.get(TRENER_DATA_EN if lang == "en" else TRENER_DATA, timeout=aiohttp.ClientTimeout(total=20)) as r:
+                async with http.get(url, timeout=aiohttp.ClientTimeout(total=20)) as r:
                     s = await r.text()
             arr = json.loads(s[s.index("["): s.rindex("]") + 1])
             dd["map"] = {int(x["d"]): x for x in arr}
@@ -445,6 +448,25 @@ async def day_info(d, lang="ru"):
         except Exception as e:
             print("data.js:", type(e).__name__)
             dd["ts"] = time.time() - 3300     # 5 daqiqadan keyin qayta urinadi
+
+
+async def day_info(d, lang="ru"):
+    """Trenerdagi d-kun: {"t": mavzu, "i": [[id, ru|en, uz, emoji], ...]} yoki None. lang: rus yoki ingliz Trener.
+    TEZLIK: ro'yxat bir marta yuklanadi; eskirsa, eski nusxa darrov qaytariladi va yangisi fonda olinadi
+    (oldin har soatda birinchi kirgan odamlar 1 MB faylni kutib qolardi, bir vaqtda 10 kishi kirsa — 10 marta yuklanardi)."""
+    if not d:
+        return None
+    key = "en" if lang == "en" else "ru"
+    dd, url = _days[key], (TRENER_DATA_EN if key == "en" else TRENER_DATA)
+    if not dd["map"]:
+        await _days_refresh(key, url)
+        if not dd["map"]:                 # boshqa so'rov yuklayotgan bo'lsa, tugashini kutamiz
+            lock = _DAYS_LOCK.get(key)
+            if lock:
+                async with lock:
+                    pass
+    elif time.time() - dd["ts"] > 3600:
+        asyncio.get_running_loop().create_task(_days_refresh(key, url))
     return dd["map"].get(int(d))
 
 
@@ -2749,6 +2771,12 @@ def add_routes(app, prefix=""):
     if os.path.isdir(vrmdir):
         gzip_assets(vrmdir)
         app.router.add_static(p + "/vrm", vrmdir)         # 3D avatar: rumiyo-vrm.js va rumiyo.vrm (siqilgan .gz nusxasi bo'lsa, shu yuboriladi)
+    try:     # sahifaning o'zi ham siqilgan holda beriladi (115 KB -> ~30 KB): sekin internetda tezroq ochiladi
+        import gzip as _gz
+        with open(PAGE, "rb") as _a, open(PAGE + ".gz", "wb") as _b:
+            _b.write(_gz.compress(_a.read(), 9, mtime=0))
+    except Exception as e:
+        print("sahifani siqib bo'lmadi:", e)
     clipdir = os.path.join(HERE, "clips")
     os.makedirs(clipdir, exist_ok=True)
     app.router.add_get(p + "/clips/manifest.json", clips_manifest_view)
@@ -2798,6 +2826,8 @@ async def main():
     runner = web.AppRunner(make_app())
     await runner.setup()
     asyncio.ensure_future(clips_warm_loop())
+    asyncio.ensure_future(_days_refresh("ru", TRENER_DATA))       # darslar ro'yxati oldindan: birinchi odam kutmaydi
+    asyncio.ensure_future(_days_refresh("en", TRENER_DATA_EN))
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
     print(f"Rumiyo sayti ishlayapti: port {PORT}, juftliklar: {G.count()}")
     await asyncio.Event().wait()
