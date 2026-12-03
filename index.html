@@ -1059,8 +1059,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
       RK.busy = 0;
       if (!j || !j.ok) { var s0 = el.querySelector(".rk-sub"); if (s0) s0.textContent = "Hozir ochilmadi. Keyinroq qayta kiring."; return; }
       var d = Math.floor(j.ends / 86400), hh = Math.floor((j.ends % 86400) / 3600);
-      var h = '<div class="rk-hero"><div class="rk-spark"></div><div class="rk-hbar"><div class="rk-ht">🏆 Haftalik liga</div><div class="rk-cd">⏳ ' + (d ? d + " kun " : "") + hh + ' soat</div></div>' +
-        '<div class="rk-sub">Dushanba kuni hamma noldan boshlaydi</div>';
+      var h = '<div class="rk-hero"><div class="rk-spark"></div><div class="rk-hbar"><div class="rk-ht">🏆 Haftalik liga</div><div class="rk-cd">⏳ ' + (d ? d + " kun " : "") + hh + ' soat</div></div>';
       var real = (j.open && j.rows) ? j.rows.filter(function (r) { return !r.pl; }) : [];
       if (j.open && real.length >= 3) {
         var P = [real[1], real[0], real[2]], cls = ["rk-p2", "rk-p1", "rk-p3"], num = [2, 1, 3];
@@ -1069,31 +1068,23 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
             '<div class="rk-px">' + r.xp + ' XP</div><div class="rk-base">' + num[i] + '</div></div>'; }).join("") + '</div>';
       } else {
         var pct = Math.min(100, Math.round(100 * j.n / Math.max(1, j.need)));
-        h += '<div class="rk-lock"><div class="rk-big">🏆</div><b>Liga ' + j.need + ' ta o\'quvchida ochiladi</b><div class="rk-pg"><i style="width:' + pct + '%"></i></div><small>Hozir ' + j.n + ' / ' + j.need + ' · do\'stlaringizni chaqiring</small></div>';
+        h += '<div class="rk-lock"><div class="rk-big">🏆</div><b>Tez orada ochiladi</b><div class="rk-pg"><i style="width:' + pct + '%"></i></div><small>' + j.n + ' / ' + j.need + '</small></div>';
       }
       h += '</div><div class="rk-body">';
       var dl = j.xp - j.last, mx = Math.max(j.xp, j.rumiyo, 10) * 1.08;
       h += '<div class="rk-me"><div class="rk-mh">' + rAv(j.name) + '<div class="rk-mn"><b>' + rEsc(j.name) + '</b><span>' + (j.lvl ? j.lvl + " · " : "") + (j.place ? j.place + "-o'rin" : "bu hafta") + '</span></div>' +
         '<div class="rk-mx"><b id="rkxp">0</b><span>XP</span></div></div>' +
-        '<div class="rk-chips"><span class="rk-chip rk-fi">🔥 ' + j.sk + ' kun</span>' + (j.last || j.xp ? '<span class="rk-chip ' + (dl >= 0 ? "rk-up" : "rk-dn") + '">' + (dl >= 0 ? "▲ +" : "▼ ") + dl + " o'tgan haftadan</span>" : "") +
-        '<span class="rk-chip">' + (j.rumiyo > j.xp ? "👩‍🏫 Rumiyoga " + (j.rumiyo - j.xp) + " XP qoldi" : "😎 Rumiyodan o'zdingiz!") + '</span></div>' +
-        '<div class="rk-race"><div class="rk-lb"><span>Siz</span><span>Rumiyo bilan poyga</span></div><div class="rk-trk"><i id="rktr" style="width:0"></i>' +
-        '<span class="rk-rn rk-rr" id="rkrr" style="left:0">👩‍🏫</span>' + rAv(j.name, ";position:absolute;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;font-size:15px;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.2);transition:left 1.2s cubic-bezier(.2,.9,.3,1);left:0").replace('class="rk-av"', 'class="rk-av" id="rkme"') + '</div></div></div>';
+        '<div class="rk-chips"><span class="rk-chip rk-fi">🔥 ' + j.sk + ' kun</span></div></div>';
       if (j.open && j.rows) {
         var rest = real.length >= 3 ? j.rows.slice(3) : j.rows.slice();
-        rest.push({ name: "Rumiyo (ustoz)", xp: j.rumiyo, rm: 1 }); if (j.last) rest.push({ name: "Siz · o'tgan hafta", xp: j.last, gh: 1 });
-        rest.sort(function (a, b) { return b.xp - a.xp; });
+
         var pl = real.length >= 3 ? 3 : 0;
         h += '<div class="rk-list">' + rest.map(function (r, i) { var n = r.rm || r.gh ? "" : (r.pl || ++pl);
           return '<div class="rk-row' + (r.me ? " rk-mine" : "") + (r.rm ? " rk-rm" : "") + (r.gh ? " rk-gh" : "") + '" style="--i:' + i + '"><span class="rk-pl">' + n + '</span>' +
             (r.rm ? '<span class="rk-av" style="background:linear-gradient(135deg,#ff5fa2,#c2185b)">👩‍🏫</span>' : rAv(r.name)) +
-            '<span class="rk-nm"><b>' + rEsc(r.name) + (r.me ? " (siz)" : "") + '</b><span>' + (r.rm ? "sizning ustozingiz" : r.gh ? "o'zingizni quvib o'ting" : (r.lvl || "") + (r.sk ? " · 🔥 " + r.sk : "")) + '</span></span>' +
+            '<span class="rk-nm"><b>' + rEsc(r.name) + (r.me ? " (siz)" : "") + '</b><span>' + (r.lvl || "") + (r.sk ? " · 🔥 " + r.sk : "") + '</span></span>' +
             '<span class="rk-xp' + (live && RK.rows[r.name] != null && r.xp > RK.rows[r.name] ? " rk-bump" : "") + '">' + r.xp + '<small>XP</small></span></div>'; }).join("") + '</div>';
         RK.rows = {}; rest.forEach(function (r) { RK.rows[r.name] = r.xp; });
-      } else {
-        var T = [["📖", "+20", "Dars tugatish", "#58cc02,#2f9e00"], ["💯", "+10", "Testda 100%", "#6d5dfc,#9b4dff"], ["🔥", "+30 gacha", "Olov: har kuni kun soni", "#ff8a00,#ff3d77"],
-          ["🗣", "+1/daq", "Rumiyo bilan suhbat", "#00b4db,#1e88e5"], ["🔁", "+2", "Takrorlash", "#00c6a7,#00a86b"], ["📝", "+3", "Haftalik sinov javobi", "#f953c6,#b91d73"]];
-        h += '<div class="rk-tiles">' + T.map(function (t, i) { return '<div class="rk-tile" style="--i:' + i + ';background:linear-gradient(135deg,' + t[3] + ')"><i>' + t[0] + '</i><b>' + t[1] + '</b><span>' + t[2] + '</span></div>'; }).join("") + '</div>';
       }
       var share = "https://t.me/share/url?url=" + encodeURIComponent(j.invite) + "&text=" + encodeURIComponent("Men Rumiyo bilan til o'rganyapman, bu hafta " + j.xp + " XP yig'dim! Sen ham qo'shil, kim ko'p yig'arkan? 🔥");
       h += '<a class="rk-inv" href="' + share + '" target="_blank" rel="noopener">👥 Do\'stni chaqirish</a></div>';
