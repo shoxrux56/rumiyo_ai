@@ -922,8 +922,9 @@ CHAR_TAGS = {"w": "#iliq", "s": "#qattiq"}
 
 
 def char_lines(info):
-    tag = CHAR_TAGS["s" if info.get("rc") == "s" else "w"]
-    ls = G.special(tag)
+    strict = info.get("rc") == "s"
+    tag = CHAR_TAGS["s" if strict else "w"]
+    ls = G.special(tag) + (G.special("#jahl") if strict else [])     # eski «Jahl gaplari» ham Qattiq ustozniki
     if not ls:
         return ""
     ls = random.sample(ls, min(8, len(ls)))
