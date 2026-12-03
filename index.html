@@ -290,6 +290,10 @@ body.tabs.stage .dock{margin-bottom:0;padding-bottom:10px}
 #rank .rk-stick .rk-av{width:36px;height:36px;font-size:15px;box-shadow:0 0 0 2px #fff}
 #rank .rk-stick .rk-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #rank .rk-stick .rk-x{color:#ffd84d}
+#rank.rk-live .rk-row,#rank.rk-live .rk-tile,#rank.rk-live .rk-pc,#rank.rk-live .rk-me,#rank.rk-live .rk-crown{animation:none}
+#rank.rk-live .rk-crown{animation:rkBob 2s ease-in-out infinite}
+#rank .rk-xp.rk-bump{animation:rkBump .9s ease}
+@keyframes rkBump{0%{color:#2f9e00;transform:scale(1.25)}100%{transform:none}}
 #rank .rk-note{font-size:13px;color:#7c6f96;font-weight:800;text-align:center}
 #tabs button.on[data-t=rank]{color:#e08a00}
 #tabs button.on[data-t=rank] .ic{background:#fff0cc}
@@ -1042,15 +1046,17 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
     return '<span class="rk-av" style="background:' + AVG[h % AVG.length] + (extra || "") + '">' + rEsc(ch) + '</span>';
   }
-  function rCount(el, to) {
-    if (!el) return; var t0 = 0, d = 900;
-    function f(ts) { if (!t0) t0 = ts; var k = Math.min(1, (ts - t0) / d); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); }
+  function rCount(el, to, from) {
+    if (!el) return; var t0 = 0, d = 900; from = from || 0;
+    function f(ts) { if (!t0) t0 = ts; var k = Math.min(1, (ts - t0) / d); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); }
     requestAnimationFrame(f);
   }
-  function buildRank() {
-    var el = $("rank"); if (!el) return;
+  var RK = { tm: 0, xp: null, pc: null, rows: {}, busy: 0 };     // jonli reyting: har 3 soniyada yangilanadi
+  function buildRank(live) {
+    var el = $("rank"); if (!el || RK.busy) return; RK.busy = 1;
     if (!el.innerHTML) el.innerHTML = '<div class="rk-hero"><div class="rk-spark"></div><div class="rk-hbar"><div class="rk-ht">🏆 Haftalik liga</div></div><div class="rk-sub">Yuklanmoqda…</div></div>';
     fetch("ai/rank?t=" + encodeURIComponent(token), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      RK.busy = 0;
       if (!j || !j.ok) { var s0 = el.querySelector(".rk-sub"); if (s0) s0.textContent = "Hozir ochilmadi. Keyinroq qayta kiring."; return; }
       var d = Math.floor(j.ends / 86400), hh = Math.floor((j.ends % 86400) / 3600);
       var h = '<div class="rk-hero"><div class="rk-spark"></div><div class="rk-hbar"><div class="rk-ht">🏆 Haftalik liga</div><div class="rk-cd">⏳ ' + (d ? d + " kun " : "") + hh + ' soat</div></div>' +
@@ -1082,7 +1088,8 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
           return '<div class="rk-row' + (r.me ? " rk-mine" : "") + (r.rm ? " rk-rm" : "") + (r.gh ? " rk-gh" : "") + '" style="--i:' + i + '"><span class="rk-pl">' + n + '</span>' +
             (r.rm ? '<span class="rk-av" style="background:linear-gradient(135deg,#ff5fa2,#c2185b)">👩‍🏫</span>' : rAv(r.name)) +
             '<span class="rk-nm"><b>' + rEsc(r.name) + (r.me ? " (siz)" : "") + '</b><span>' + (r.rm ? "sizning ustozingiz" : r.gh ? "o'zingizni quvib o'ting" : (r.lvl || "") + (r.sk ? " · 🔥 " + r.sk : "")) + '</span></span>' +
-            '<span class="rk-xp">' + r.xp + '<small>XP</small></span></div>'; }).join("") + '</div>';
+            '<span class="rk-xp' + (live && RK.rows[r.name] != null && r.xp > RK.rows[r.name] ? " rk-bump" : "") + '">' + r.xp + '<small>XP</small></span></div>'; }).join("") + '</div>';
+        RK.rows = {}; rest.forEach(function (r) { RK.rows[r.name] = r.xp; });
       } else {
         var T = [["📖", "+20", "Dars tugatish", "#58cc02,#2f9e00"], ["💯", "+10", "Testda 100%", "#6d5dfc,#9b4dff"], ["🔥", "+30 gacha", "Olov: har kuni kun soni", "#ff8a00,#ff3d77"],
           ["🗣", "+1/daq", "Rumiyo bilan suhbat", "#00b4db,#1e88e5"], ["🔁", "+2", "Takrorlash", "#00c6a7,#00a86b"], ["📝", "+3", "Haftalik sinov javobi", "#f953c6,#b91d73"]];
@@ -1091,11 +1098,15 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
       var share = "https://t.me/share/url?url=" + encodeURIComponent(j.invite) + "&text=" + encodeURIComponent("Men Rumiyo bilan til o'rganyapman, bu hafta " + j.xp + " XP yig'dim! Sen ham qo'shil, kim ko'p yig'arkan? 🔥");
       h += '<a class="rk-inv" href="' + share + '" target="_blank" rel="noopener">👥 Do\'stni chaqirish</a></div>';
       if (j.open && j.place) h += '<div class="rk-stick">' + rAv(j.name) + '<span class="rk-t">' + j.place + '-o\'rin · ' + rEsc(j.name) + '</span><span class="rk-x">' + j.xp + ' XP</span></div>';
-      el.innerHTML = h;
-      rCount($("rkxp"), j.xp);
-      setTimeout(function () { var a = $("rktr"), m = $("rkme"), rr = $("rkrr"); if (a) a.style.width = (100 * j.xp / mx) + "%"; if (m) m.style.left = (100 * j.xp / mx) + "%"; if (rr) rr.style.left = (100 * j.rumiyo / mx) + "%"; }, 120);
+      var st = el.scrollTop; el.classList.toggle("rk-live", !!live);
+      el.innerHTML = h; el.scrollTop = st;
+      var pc = [100 * j.xp / mx, 100 * j.rumiyo / mx], a = $("rktr"), m = $("rkme"), rr = $("rkrr");
+      if (live && RK.pc) { if (a) a.style.width = RK.pc[0] + "%"; if (m) m.style.left = RK.pc[0] + "%"; if (rr) rr.style.left = RK.pc[1] + "%"; }
+      if (live && RK.xp === j.xp) $("rkxp").textContent = j.xp; else rCount($("rkxp"), j.xp, live ? RK.xp : 0);
+      RK.xp = j.xp; RK.pc = pc;
+      setTimeout(function () { if (a) a.style.width = pc[0] + "%"; if (m) m.style.left = pc[0] + "%"; if (rr) rr.style.left = pc[1] + "%"; }, live ? 30 : 120);
       var iv = el.querySelector(".rk-inv"); if (iv) iv.onclick = function (e) { try { var tw = window.Telegram && Telegram.WebApp; if (tw && tw.openTelegramLink) { e.preventDefault(); tw.openTelegramLink(iv.href); } } catch (x) {} };
-    }).catch(function () { var s1 = el.querySelector(".rk-sub"); if (s1) s1.textContent = "Internet yo'q. Keyinroq qayta kiring."; });
+    }).catch(function () { RK.busy = 0; if (live) return; var s1 = el.querySelector(".rk-sub"); if (s1) s1.textContent = "Internet yo'q. Keyinroq qayta kiring."; });
   }
   function buildPath() {
     var el = $("les"); if (!el) return;
@@ -1154,7 +1165,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     LES.on = t === "les";
     var el = $("les"); if (!el) return;
     el.hidden = !LES.on;
-    var rk = $("rank"); if (rk) { rk.hidden = t !== "rank"; if (t === "rank") buildRank(); }
+    var rk = $("rank"); if (rk) { rk.hidden = t !== "rank"; clearInterval(RK.tm); if (t === "rank") { buildRank(); RK.tm = setInterval(function () { if (!document.hidden) buildRank(true); }, 3000); } }
     [].forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.classList.toggle("on", b.dataset.t === t); });
     if (LES.on) {
       var tb = document.querySelector('#tabs [data-t=les]'); if (tb) tb.classList.remove("call");
