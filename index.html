@@ -919,6 +919,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
       try { buildPath(); } catch (e) {}       // «Darslar» yo'li ham yangilanadi: tugagan dars ✓, keyingisi ko'rinadi
     }
     showStreak(j.streak || 0, !!j.streak_today);
+    if ((+j.streak || 0) !== (+TI.sk || 0)) { TI.sk = +j.streak || 0; try { buildPath(); } catch (e) {} }     // 🔥 yo'lda ham haqiqiy olov (havoladagi eskirgan son emas)
     if (!j.token && (j.greeted || greetedLocal()) && TI.h !== 3 && TI.h !== 6 && TI.h !== 8 && lessonUrl()) cameBack();
     if (AV[j.avatar] && CH[j.char]) { P = { a: j.avatar, c: j.char }; chosen = true; sel = { g: gender, a: P.a, c: P.c }; lockLeft = j.lock_left || 0; }
     applyPick(false); helloMode(); saveLocal();

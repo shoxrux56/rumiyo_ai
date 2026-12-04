@@ -2370,8 +2370,10 @@ async def placement_result(request):
     new["h"], new["l"], new["e"] = 4, level, int(time.time()) + 86400
     new.pop("tx", None)
     ent = (new.pop("fl", None) or {}).get(level)            # bot yuborgan: shu darajaning birinchi darsi [id, manzil]
-    if vip_ok(info) and isinstance(ent, list) and len(ent) == 2 and str(ent[1]).startswith("https://"):
+    if vip_ok(info) and isinstance(ent, list) and len(ent) >= 2 and str(ent[1]).startswith("https://"):
         new["i"], new["x"], new["k"] = int(ent[0]), str(ent[1]), 1
+        if len(ent) >= 3 and isinstance(ent[2], list):
+            new["pz"] = ent[2][:200]        # «Darslar» yo'li: shu darajaning hamma darslari
         md = re.search(r"[?&]d=(\d+)", new["x"])
         new["d"] = int(md.group(1)) if md else 0
         new["p"] = int(info.get("p") or 70)
