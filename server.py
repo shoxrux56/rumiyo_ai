@@ -2276,7 +2276,7 @@ async def lesson_result(request):
     new.pop("h", None)
     if vip_ok(info) and info.get("d"):
         new["h"] = 6          # test tugadi: Rumiyo bilan talaffuz suhbati (VIP)
-    new["s"], new["n"], new["e"] = sc, n, int(time.time()) + 86400
+    new["s"], new["n"], new["e"], new["f"], new["st"] = sc, n, int(time.time()) + 86400, 1, 1     # dars tugadi: «Darslar» yo'lida ✓ va keyingi dars ko'rinadi
     return web.json_response({"ok": True, "token": sign_token(new)})
 
 
@@ -2612,7 +2612,7 @@ async def ai_me(request):
             if row or info.get("f"):
                 new = dict(info)
                 new.pop("p", None)
-                new["h"], new["e"] = 6, int(time.time()) + 86400
+                new["h"], new["e"], new["f"], new["st"] = 6, int(time.time()) + 86400, 1, 1      # dars tugagan: yo'lda ✓, bepul o'quvchiga keyingisi «KEYINGI DARS · 6:00»
                 if row:
                     new["s"], new["n"] = row
                 tok = sign_token(new)
@@ -2888,13 +2888,14 @@ async def admin_reset_user(request):
         return web.json_response({"ok": False}, status=400)
     n = 0
     for t, col in (("use", "user_id"), ("notes", "user_id"), ("sess", "user_id"), ("pres", "u"), ("wweak", "u"),
-                   ("lres", "u"), ("ugender", "user_id"), ("upick", "user_id")):
+                   ("lres", "u"), ("ugender", "user_id"), ("upick", "user_id"), ("mbank", "u"), ("xplog", "u"), ("uname", "u")):
         try:
             n += db.execute(f"DELETE FROM {t} WHERE {col}=?", (uid,)).rowcount
         except Exception as e:
             print("reset_user", t, type(e).__name__)
-    n += db.execute("DELETE FROM smeta WHERE k LIKE ?", ("gr:%d:%%" % uid,)).rowcount       # "bugun salom berilgan" belgilari ham
+    n += db.execute("DELETE FROM smeta WHERE k LIKE ? OR k LIKE ?", ("gr:%d:%%" % uid, "m6:%d:%%" % uid)).rowcount       # "bugun salom berilgan" belgilari ham
     db.commit()
+    SES.pop(uid, None)        # xotiradagi (RAM) suhbat tarixi ham: hammasi noldan
     return web.json_response({"ok": True, "deleted": n})
 
 

@@ -639,7 +639,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     if (d.csReq && e.origin === "https://shoxrux56.github.io") {     // dars ichidagi yutuqlar Telegram bulutiga shu sahifa orqali yoziladi
       var cs = window.Telegram && Telegram.WebApp && Telegram.WebApp.CloudStorage, src = e.source;
       var rep = function (err, val) { try { src.postMessage({ csRes: d.csReq, err: err || null, val: val }, e.origin); } catch (x) {} };
-      if (!cs || ["getKeys", "getItems", "setItem"].indexOf(d.op) < 0 || !cs[d.op]) return rep("no");
+      if (!cs || ["getKeys", "getItems", "setItem", "removeItems"].indexOf(d.op) < 0 || !cs[d.op]) return rep("no");
       try { cs[d.op].apply(cs, (d.args || []).concat([rep])); } catch (x) { rep("err"); }
       return;
     }
@@ -916,6 +916,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     if (j.token) {       // dars allaqachon tugagan: darsdan keyingi suhbatga o'tamiz
       token = j.token; parseTI(); try { history.replaceState(null, "", location.pathname + "?t=" + encodeURIComponent(token) + location.hash); } catch (e) {}
       var tp = document.getElementById("h-topic"); if (tp) tp.textContent = EN ? "Lesson done! 🎉 Now a 1-minute story and 3 questions. Tap the microphone." : "Dars tugadi! 🎉 Endi 1 daqiqalik hikoya va 3 ta savol. Mikrofonni bosing.";
+      try { buildPath(); } catch (e) {}       // «Darslar» yo'li ham yangilanadi: tugagan dars ✓, keyingisi ko'rinadi
     }
     showStreak(j.streak || 0, !!j.streak_today);
     if (!j.token && (j.greeted || greetedLocal()) && TI.h !== 3 && TI.h !== 6 && TI.h !== 8 && lessonUrl()) cameBack();
@@ -1052,7 +1053,8 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
   }
   function dayUrl(d) {     // tugagan darsni qayta ochish (takrorlash): trenerdagi o'sha kun
     if (!TI.x || !d) return "";
-    return /[?&]d=\d+/.test(TI.x) ? TI.x.replace(/([?&]d=)\d+/, "$1" + d) : TI.x + (TI.x.indexOf("?") < 0 ? "?" : "&") + "d=" + d;
+    var u = /[?&]d=\d+/.test(TI.x) ? TI.x.replace(/([?&]d=)\d+/, "$1" + d) : TI.x + (TI.x.indexOf("?") < 0 ? "?" : "&") + "d=" + d;
+    return u + (TI.rz ? "&rz=" + encodeURIComponent(TI.rz) : "");
   }
   function rEsc(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   var AVG = ["linear-gradient(135deg,#ff8a00,#ff3d77)", "linear-gradient(135deg,#6d5dfc,#b44dff)", "linear-gradient(135deg,#00c6a7,#1e88e5)", "linear-gradient(135deg,#58cc02,#00a86b)", "linear-gradient(135deg,#ff5f6d,#ffc371)", "linear-gradient(135deg,#00b4db,#0083b0)", "linear-gradient(135deg,#f953c6,#b91d73)", "linear-gradient(135deg,#f7971e,#ffd200)"];
@@ -1135,7 +1137,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
       else if (n === done + 1) { cls = curLocked ? "wait" : "cur"; ic = curLocked ? "⏰" : "★"; }
       else { cls = "lock"; ic = "🔒"; }
       h += '<div style="transform:translateX(' + x + 'px)"><button class="node ' + cls + '" data-n="' + n + '" data-d="' + (pz[n - 1] || 0) + '">' + ic +
-        (cls === "cur" ? '<span class="go">' + (TI.f ? "DAVOM" : "BOSHLASH") + '</span>' : cls === "wait" ? '<span class="go">ERTAGA ' + (TI.uh || 6) + ':00</span>' : "") +
+        (cls === "cur" ? '<span class="go">' + (TI.f ? "DAVOM" : "BOSHLASH") + '</span>' : cls === "wait" ? '<span class="go">KEYINGI DARS · ' + (TI.uh || 6) + ':00</span>' : "") +
         '<em>' + lab + '</em>' +
         ((cls === "cur" || cls === "wait") ? '<span class="rw ' + (x > 0 ? "l" : "r") + '"><img src="' + (window.RUMIYO_3D || "vrm/") + 'th-f1.jpg" alt=""><p>' +
           (cls === "wait" ? "Bugun zo'r ishladingiz! Ertaga kutaman 😊" : "Tugat, men ko'rib o'tiraman 👀") + '</p></span>' : "") +
@@ -1151,9 +1153,9 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
         if (u && !TI.f) { openLesson(u); return; }
         location.href = botUrl.replace(/\?.*$/, "") + "?start=dars"; return;      // keyingi dars havolasi botda
       }
-      if (b.classList.contains("wait")) return lesToast("Keyingi dars ertaga " + (TI.uh || 6) + ":00 da ochiladi. VIP bilan kutmasdan davom etasiz 👑");
+      if (b.classList.contains("wait")) return lesToast("Keyingi dars (" + b.dataset.n + "-dars) ertaga soat " + (TI.uh || 6) + ":00 da ochiladi. VIP bilan kutmasdan davom etasiz 👑");
       if (b.classList.contains("lock")) return lesToast("Avval oldingi darslarni tugating 🔒");
-      var u2 = dayUrl(+b.dataset.d); if (u2) location.href = u2; else lesToast("Bu darsni takrorlash uchun botdan oching");
+      var u2 = dayUrl(+b.dataset.d); if (u2) openLesson(u2); else lesToast("Bu darsni takrorlash uchun botdan oching");      // takrorlash ham sayt ichida
     };
   }
   // dars shu sayt ustida ochiladi (Rumiyo yopilmaydi, fayllari tayyor turadi); dars tugagach trener shu sahifaga natija bilan qaytaradi
