@@ -3100,6 +3100,7 @@ def add_routes(app, prefix=""):
     app.router.add_post(p + "/admin/sync", admin_sync)
     app.router.add_get(p + "/admin/count", admin_count)
     app.router.add_get(p + "/admin/mem", admin_mem)
+    app.router.add_get(p + "/admin/user", admin_user)
     app.router.add_post(p + "/admin/ladder", admin_ladder)
     app.router.add_post(p + "/admin/mem", admin_mem_restore)
     app.router.add_post(p + "/admin/keys", admin_keys)
@@ -3261,6 +3262,29 @@ async def admin_ladder(request):
                 return web.json_response({"ok": True, "pass": bool(o.get("pass")), "idk": bool(o.get("idk")), "said": str(o.get("said") or "")[:300],
                                           "words": int(o.get("words") or 0), "errors": int(o.get("errors") or 0), "tip": str(o.get("tip") or "")[:200]})
     return web.json_response({"ok": False, "error": "busy"})
+
+
+async def admin_user(request):
+    """Bot admini: bitta o'quvchi saytda nima qilgani (darslar, suhbat daqiqalari, Rumiyo eslatmalari, XP, xatolar)."""
+    if not is_admin(request):
+        return denied()
+    try:
+        u = int(request.query.get("uid"))
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    q = lambda sql, *a: db.execute(sql, a).fetchall()
+    n = q("SELECT text, ts FROM notes WHERE user_id=?", u)
+    nm = q("SELECT tg, nick, lvl, sk FROM uname WHERE u=?", u)
+    return web.json_response({"ok": True,
+        "lessons": [[lid, s_, n_, ts] for lid, s_, n_, ts in q("SELECT lid, s, n, ts FROM lres WHERE u=? ORDER BY ts DESC LIMIT 15", u)],
+        "talk": [[d, sec] for d, sec in q("SELECT day, secs FROM use WHERE user_id=? ORDER BY day DESC LIMIT 14", u)],
+        "sess": [d for (d,) in q("SELECT day FROM sess WHERE user_id=? ORDER BY day DESC LIMIT 14", u)],
+        "notes": n[0][0] if n else "", "name": list(nm[0]) if nm else None,
+        "pick": [list(x) for x in q("SELECT avatar, char FROM upick WHERE user_id=?", u)],
+        "xp": q("SELECT COALESCE(SUM(pts),0) FROM xplog WHERE u=? AND ts>=?", u, week0())[0][0],
+        "mb": [[ru, st] for ru, st in q("SELECT ru, st FROM mbank WHERE u=? ORDER BY ts DESC LIMIT 8", u)],
+        "place": [list(x) for x in q("SELECT level, ts FROM pres WHERE u=? ORDER BY ts DESC LIMIT 3", u)],
+        "week": [list(x) for x in q("SELECT correct, total, ts FROM wweak WHERE u=? ORDER BY ts DESC LIMIT 3", u)]})
 
 
 def db_clean():
