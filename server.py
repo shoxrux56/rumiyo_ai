@@ -3091,7 +3091,7 @@ GDARS_URL_EN = os.getenv("TRENER_GDARS_EN", "https://shoxrux56.github.io/trening
 _gd = {"ru": {"ts": 0, "try": 0, "map": {}}, "en": {"ts": 0, "try": 0, "map": {}}}
 GV_DIR = os.path.join(CLIP_DIR, "gv")
 GV_LOCK, GV_WARM = {}, set()
-GV_SEM = asyncio.Semaphore(2)
+GV_SEM = asyncio.Semaphore(1)                 # bir vaqtda 1 ta ulanish: jonli suhbatlarga xalal bermaydi
 
 
 async def gd_lesson(lk, lid):
