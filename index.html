@@ -560,7 +560,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
   })();
   setTimeout(function () {
     initTabs(); initShell(); placementFirst(); if (window.__LF && $("tabs")) showTab("les");
-    if (new URLSearchParams(location.search).get("rv") && reviewUrl()) { if ($("tabs")) showTab("les"); openLesson(reviewUrl()); }    // botdagi «🔁 Takrorlash» tugmasi
+    if (false && new URLSearchParams(location.search).get("rv") && reviewUrl()) { if ($("tabs")) showTab("les"); openLesson(reviewUrl()); }    // botdagi «🔁 Takrorlash» tugmasi
   }, 0);
   // trenerga o'tish manzili: tg ma'lumoti (hash) ham beriladi, shunda trenerda progress (CloudStorage) saqlanadi; ret = qaytish manzili
   function lessonUrl() {
@@ -1140,7 +1140,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
       '<div class="li"><b>' + lv + (" · " + ({ A0: "Noldan", A1: "Boshlang'ich", A2: "Elementar", B1: "O'rta", B2: "O'rtadan yuqori", C1: "Yuqori", C2: "Ona tilidek" }[lv] || "")) + '</b>' +
       '<span>' + (nxt ? nxt + " darajasigacha " + pct + "%" : pct + "%") + '</span><div class="pb"><i style="width:0"></i></div></div>' +
       '<div class="fire' + (sk ? "" : " off") + '">🔥' + sk + '</div></div>' +
-      (RV > 0 && reviewUrl() ? '<button class="revcard" id="revgo"><b>🔁 Takrorlash vaqti keldi</b><span>' + RV + ' ta gap esdan chiqmasin · 2 daqiqa</span><em>BOSHLASH</em></button>' : "") +
+      (false && RV > 0 && reviewUrl() ? '<button class="revcard" id="revgo"><b>🔁 Takrorlash vaqti keldi</b><span>' + RV + ' ta gap esdan chiqmasin · 2 daqiqa</span><em>BOSHLASH</em></button>' : "") +
       '<div class="path">';
     var X = [0, 56, 84, 56, 0, -56, -84, -56];
     for (var n = 1; n <= tot; n++) {
