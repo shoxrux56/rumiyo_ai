@@ -75,6 +75,7 @@ try:
 except sqlite3.OperationalError:
     pass
 db.execute("CREATE TABLE IF NOT EXISTS smeta(k TEXT PRIMARY KEY, v TEXT)")
+db.execute("CREATE TABLE IF NOT EXISTS srs(u INTEGER, lg TEXT, due INTEGER, tot INTEGER, nx INTEGER, ts INTEGER, PRIMARY KEY(u, lg))")   # trenerdagi Anki: bugun nechta gap takrorlanishi kerak
 db.execute("CREATE TABLE IF NOT EXISTS xplog(u INTEGER, day TEXT, ts INTEGER, kind TEXT, pts INTEGER)")       # reyting: har bir XP alohida yozuv
 db.execute("CREATE TABLE IF NOT EXISTS uname(u INTEGER PRIMARY KEY, tg TEXT, nick TEXT, said INTEGER DEFAULT 0, lvl TEXT, ts INTEGER, sk INTEGER DEFAULT 0)")   # reytingdagi ism
 for _ix in ("lres(u, ts)", "pres(u)", "wweak(u)", "mbank(u, lg, due)", "xplog(ts)", "xplog(u, day)"):     # ko'p odam bo'lsa ham qidiruv tez qoladi
@@ -952,6 +953,40 @@ def mb_facts(uid, lang):
     return ("\nQUIET REVIEW: in earlier talks the learner got these wrong (correct form): " + " | ".join(r[0] for r in rows) +
             ". When it fits naturally, make them say ONE or TWO of these again (ask something whose answer is that phrase). "
             "Never mention a list, earlier mistakes or that you remember them.\n")
+
+
+async def lesson_srs(request):
+    """Trener: Anki holati (bugun takrorlash kerak bo'lgan gaplar soni). Bot eslatadi, saytda «🔁 Takrorlash (N)» chiqadi."""
+    try:
+        b = json.loads(await request.text())
+        info = verify(b.get("token"))
+        due, tot, nx = max(0, int(b.get("due") or 0)), max(0, int(b.get("tot") or 0)), max(0, int(b.get("nx") or 0))
+    except Exception:
+        return _cors(web.json_response({"ok": False}, status=400))
+    if not info:
+        return _cors(web.json_response({"ok": False}, status=403))
+    db.execute("INSERT OR REPLACE INTO srs(u, lg, due, tot, nx, ts) VALUES(?,?,?,?,?,?)", (int(info["u"]), lg(info), min(due, 9999), min(tot, 99999), min(nx, 999), int(time.time())))
+    db.commit()
+    return _cors(web.json_response({"ok": True}))
+
+
+def srs_due(uid, lang):
+    """Hozir takrorlash kerak bo'lgan gaplar: oxirgi hisobot + o'tgan kunlarda muddati kelganlar (taxminan)."""
+    r = db.execute("SELECT due, nx, ts FROM srs WHERE u=? AND lg=?", (uid, lang)).fetchone()
+    if not r:
+        return 0
+    due, nx, ts = r
+    days = int((time.time() - ts) // 86400)
+    return due + (1 if nx and days >= nx else 0) * 3      # yangi muddati kelganlar aniq soni trener ochilganda yangilanadi
+
+
+async def admin_srs(request):
+    """Bot: kimda takrorlash vaqti kelgan (eslatma uchun)."""
+    if not is_admin(request):
+        return denied()
+    rows = db.execute("SELECT u, lg FROM srs WHERE ts>?", (int(time.time()) - 30 * 86400,)).fetchall()
+    out = [[u, l, srs_due(u, l)] for u, l in rows]
+    return web.json_response({"ok": True, "users": [x for x in out if x[2] > 0]})
 
 
 def _cors(r):
@@ -2648,7 +2683,7 @@ async def ai_me(request):
     except Exception as e:
         print("tugagan dars havolasi:", type(e).__name__)
     return web.json_response({"ok": True, "avatar": a or "", "char": c or "", "g": get_gender(uid) or "", "lock_left": left,
-                              "streak": sk, "streak_today": bool(sk_today), "token": tok,
+                              "streak": sk, "streak_today": bool(sk_today), "token": tok, "rv": srs_due(uid, lg(info)),
                               "greeted": bool(not tok and db.execute("SELECT 1 FROM smeta WHERE k=?", (greet_key(uid, info),)).fetchone())})
 
 
@@ -3107,6 +3142,8 @@ def add_routes(app, prefix=""):
     app.router.add_post(p + "/lesson/result", lesson_result)
     app.router.add_get(p + "/lesson/mb", mb_get)
     app.router.add_post(p + "/lesson/mb", mb_post)
+    app.router.add_post(p + "/lesson/srs", lesson_srs)
+    app.router.add_get(p + "/admin/srs", admin_srs)
     app.router.add_post(p + "/lesson/talk", lesson_talk)
     app.router.add_post(p + "/lesson/gtest", lesson_gtest)
     app.router.add_get(p + "/admin/results", admin_results)

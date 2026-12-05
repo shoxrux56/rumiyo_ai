@@ -214,6 +214,12 @@ body.tabs.stage .dock{margin-bottom:0;padding-bottom:10px}
 #tabs button.on svg{fill:currentColor;fill-opacity:.18;transform:translateY(-1px)}
 #tabs button.call .ic::after{content:"";position:absolute;top:2px;left:calc(50% + 14px);width:12px;height:12px;border-radius:50%;background:#ff4b4b;border:2px solid #fff;animation:tbping 1.2s infinite}
 @keyframes tbping{50%{transform:scale(1.3)}}
+#les .revcard{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding-right:120px!important;position:fixed;z-index:6;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(var(--tabh,64px) + 12px);max-width:440px;margin:0 auto;animation:rvIn .5s cubic-bezier(.2,1.3,.4,1) both;padding:14px 16px;padding-right:120px;border:0;border-radius:20px;text-align:left;cursor:pointer;color:#fff;font-family:inherit;background:linear-gradient(135deg,#ff9600,#ff4b4b);box-shadow:0 5px 0 #c9451f,0 10px 24px rgba(255,75,75,.3)}
+#les .revcard b{font-size:17px;font-weight:900}
+#les .revcard span{font-size:13px;font-weight:700;opacity:.95}
+#les .revcard em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-weight:900;font-size:13px;padding:8px 12px;border-radius:12px;background:#fff;color:#ff6a00}
+#les .revcard:active{transform:translateY(3px);box-shadow:0 2px 0 #c9451f}
+@keyframes rvIn{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 #rank{position:fixed;left:0;right:0;top:0;bottom:var(--tabh);z-index:59;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#f4f0fb;color:#2b2140;font-family:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #rank .rk-hero{position:relative;overflow:hidden;padding:calc(14px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 26px max(16px,env(safe-area-inset-left,0px));background:radial-gradient(120% 90% at 80% 0%,#ff5fa2 0%,rgba(255,95,162,0) 55%),radial-gradient(90% 80% at 0% 10%,#6d5dfc 0%,rgba(109,93,252,0) 60%),linear-gradient(160deg,#3b0f8c,#6b21a8 55%,#9d174d);color:#fff;border-radius:0 0 34px 34px;box-shadow:0 14px 40px rgba(76,29,149,.35)}
 #rank .rk-hero::before,#rank .rk-hero::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
@@ -552,7 +558,10 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     else if (TI.h === 3) tp.textContent = "Keling, tanishamiz! 😊 Keyin darajangizni aniqlaymiz. Mikrofonni bosing.";
     else if (TI.h === 1 || TI.h === 2) tp.textContent = "Salom! 👋 Mikrofonni bosing, bugungi darsni aytib beraman.";
   })();
-  setTimeout(function () { initTabs(); initShell(); placementFirst(); if (window.__LF && $("tabs")) showTab("les"); }, 0);
+  setTimeout(function () {
+    initTabs(); initShell(); placementFirst(); if (window.__LF && $("tabs")) showTab("les");
+    if (new URLSearchParams(location.search).get("rv") && reviewUrl()) { if ($("tabs")) showTab("les"); openLesson(reviewUrl()); }    // botdagi «🔁 Takrorlash» tugmasi
+  }, 0);
   // trenerga o'tish manzili: tg ma'lumoti (hash) ham beriladi, shunda trenerda progress (CloudStorage) saqlanadi; ret = qaytish manzili
   function lessonUrl() {
     if (TI.h === 3 && TI.tx) {       // yangi o'quvchi: daraja testi (saytdan chiqib, test tugagach qaytadi)
@@ -919,6 +928,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
       try { buildPath(); } catch (e) {}       // «Darslar» yo'li ham yangilanadi: tugagan dars ✓, keyingisi ko'rinadi
     }
     showStreak(j.streak || 0, !!j.streak_today);
+    if ((+j.rv || 0) !== RV) { RV = +j.rv || 0; try { buildPath(); } catch (e) {} }        // «🔁 Takrorlash (N)» kartasi
     if ((+j.streak || 0) !== (+TI.sk || 0)) { TI.sk = +j.streak || 0; try { buildPath(); } catch (e) {} }     // 🔥 yo'lda ham haqiqiy olov (havoladagi eskirgan son emas)
     if (!j.token && (j.greeted || greetedLocal()) && TI.h !== 3 && TI.h !== 6 && TI.h !== 8 && lessonUrl()) cameBack();
     if (AV[j.avatar] && CH[j.char]) { P = { a: j.avatar, c: j.char }; chosen = true; sel = { g: gender, a: P.a, c: P.c }; lockLeft = j.lock_left || 0; }
@@ -1129,7 +1139,9 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     var h = '<div class="lh"><div class="lv">' + lv + '<small>' + (EN ? "ENGLISH" : "RUSCHA") + '</small></div>' +
       '<div class="li"><b>' + lv + (" · " + ({ A0: "Noldan", A1: "Boshlang'ich", A2: "Elementar", B1: "O'rta", B2: "O'rtadan yuqori", C1: "Yuqori", C2: "Ona tilidek" }[lv] || "")) + '</b>' +
       '<span>' + (nxt ? nxt + " darajasigacha " + pct + "%" : pct + "%") + '</span><div class="pb"><i style="width:0"></i></div></div>' +
-      '<div class="fire' + (sk ? "" : " off") + '">🔥' + sk + '</div></div><div class="path">';
+      '<div class="fire' + (sk ? "" : " off") + '">🔥' + sk + '</div></div>' +
+      (RV > 0 && reviewUrl() ? '<button class="revcard" id="revgo"><b>🔁 Takrorlash vaqti keldi</b><span>' + RV + ' ta gap esdan chiqmasin · 2 daqiqa</span><em>BOSHLASH</em></button>' : "") +
+      '<div class="path">';
     var X = [0, 56, 84, 56, 0, -56, -84, -56];
     for (var n = 1; n <= tot; n++) {
       if ((n - 1) % 10 === 0) h += '<div class="unit">' + (Math.floor((n - 1) / 10) + 1) + '-bo\'lim<span>' + (n === 1 ? "Birinchi qadamlar" : "Davom etamiz") + '</span></div>';
@@ -1148,6 +1160,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     el.innerHTML = h;
     setTimeout(function () { var b = el.querySelector(".pb i"); if (b) b.style.width = pct + "%"; }, 120);
     el.onclick = function (e) {
+      if (e.target.closest && e.target.closest("#revgo")) { var ru = reviewUrl(); if (ru) openLesson(ru); return; }
       var b = e.target.closest && e.target.closest(".node"); if (!b) return;
       if (b.classList.contains("cur")) {
         var u = lessonUrl();
@@ -1158,6 +1171,13 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
       if (b.classList.contains("lock")) return lesToast("Avval oldingi darslarni tugating 🔒");
       var u2 = dayUrl(+b.dataset.d); if (u2) openLesson(u2); else lesToast("Bu darsni takrorlash uchun botdan oching");      // takrorlash ham sayt ichida
     };
+  }
+  // Anki takrorlash: trenerning «takrorlash» rejimi sayt ichida (yangi darsni kutmasdan)
+  var RV = 0;
+  function reviewUrl() {
+    if (!TI || !TI.x) return "";
+    var back = location.origin + location.pathname + "?t=" + token;
+    return TI.x + (TI.x.indexOf("?") < 0 ? "?" : "&") + "m=review&ret=" + encodeURIComponent(back) + (TI.rz ? "&rz=" + encodeURIComponent(TI.rz) : "");
   }
   // dars shu sayt ustida ochiladi (Rumiyo yopilmaydi, fayllari tayyor turadi); dars tugagach trener shu sahifaga natija bilan qaytaradi
   function openLesson(u) {
