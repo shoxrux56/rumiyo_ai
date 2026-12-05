@@ -1262,7 +1262,10 @@ async def glesson_facts(info, gi):
 
 
 def gram_day(info):
-    """Shu dars grammatika kunimi (8, 16, 24 ...): mavzu indeksi yoki -1."""
+    """Shu dars grammatika kunimi (8, 16, 24 ...): mavzu indeksi yoki -1.
+    Hozircha o'chiq (GRAM_DAY=1 bo'lsa yoqiladi): yangi grammatika darslari botga alohida dars bo'lib ulanadi."""
+    if os.getenv("GRAM_DAY") != "1":
+        return -1
     try:
         d = int(info.get("d") or 0)
     except Exception:
