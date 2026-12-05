@@ -325,6 +325,9 @@ body.tabs.stage .dock{margin-bottom:0;padding-bottom:10px}
 #les .node.cur::before{content:"";position:absolute;inset:-12px;border-radius:50%;border:5px solid rgba(88,204,2,.55);animation:ndring 1.6s ease-out infinite}
 @keyframes ndring{0%{transform:scale(.85);opacity:1}100%{transform:scale(1.25);opacity:0}}
 #les .node.wait{margin-top:46px;background:radial-gradient(circle at 50% 35%,#b9c6ff,#7c8cff);box-shadow:0 7px 0 #5a68d6,0 10px 18px rgba(0,0,0,.18)}
+#les .node.gram.done{background:radial-gradient(circle at 50% 35%,#d6b8ff,#9b5cff);box-shadow:0 7px 0 #7a3fe0,0 10px 18px rgba(0,0,0,.18)}
+#les .node.gram.lock{background:radial-gradient(circle at 50% 35%,#efe6ff,#d9c8f7);box-shadow:0 7px 0 #bba6e6,0 10px 16px rgba(0,0,0,.12)}
+#les .node.gram em{color:#6b2fd6}
 #les .node.lock{background:radial-gradient(circle at 50% 35%,#f1f1f4,#d9d9e0);color:#a5a5b2;box-shadow:0 7px 0 #b4b4c0,0 10px 16px rgba(0,0,0,.12)}
 #les .node em{position:absolute;bottom:-24px;left:50%;transform:translateX(-50%);font:800 12px/1 system-ui,sans-serif;font-style:normal;color:#3b2a5c;background:rgba(255,255,255,.88);padding:3px 8px;border-radius:99px;white-space:nowrap}
 #les .go{position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);background:#fff;color:#58cc02;font:900 14px/1 system-ui,sans-serif;letter-spacing:.06em;padding:10px 14px;border-radius:14px;border:2px solid #e5e5e5;white-space:nowrap;box-shadow:0 4px 0 #e5e5e5;animation:gob 1.4s ease-in-out infinite;pointer-events:none}
@@ -1133,7 +1136,8 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     if (pz.length === 2 && pz[1] < 0) { var p0 = pz[0], pn = -pz[1]; pz = []; for (var q = 0; q < pn; q++) pz.push(p0 + q); tot = Math.max(pz.length, k); }   // [boshlanish, -soni]
     var nxt = { A0: "A1", A1: "A2", A2: "B1", B1: "B2", B2: "C1", C1: "C2" }[lv] || "";
     var dIdx = TI.d ? pz.indexOf(+TI.d) + 1 : 0;                         // tugatilgan darsning yo'ldagi o'rni
-    var done = TI.f ? Math.max(k - 1, dIdx || k) : k - 1, free = !TI.vp, today = !!TI.st;
+    var gz = TI.gz || [], cg = !!TI.cg, gPend = cg && !TI.f;           // 📘 grammatika: [qaysi darsdan keyin, id, mavzu, o'tildimi]; cg = hozirgi dars grammatika
+    var done = cg ? k - 1 : TI.f ? Math.max(k - 1, dIdx || k) : k - 1, free = !TI.vp, today = !!TI.st;
     var curLocked = free && today && !(TI.i && !TI.f);     // bepul o'quvchi bugungi darsni qilib bo'lgan: keyingisi ertaga
     var sk = +TI.sk || 0, pct = Math.round(100 * Math.min(done, tot) / Math.max(1, tot));
     var h = '<div class="lh"><div class="lv">' + lv + '<small>' + (EN ? "ENGLISH" : "RUSCHA") + '</small></div>' +
@@ -1147,7 +1151,7 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
       if ((n - 1) % 10 === 0) h += '<div class="unit">' + (Math.floor((n - 1) / 10) + 1) + '-bo\'lim<span>' + (n === 1 ? "Birinchi qadamlar" : "Davom etamiz") + '</span></div>';
       var x = X[(n - 1) % 8], cls, ic, lab = n + "-dars";
       if (n <= done) { cls = "done"; ic = "✓"; }
-      else if (n === done + 1) { cls = curLocked ? "wait" : "cur"; ic = curLocked ? "⏰" : "★"; }
+      else if (n === done + 1 && !gPend) { cls = curLocked ? "wait" : "cur"; ic = curLocked ? "⏰" : "★"; }
       else { cls = "lock"; ic = "🔒"; }
       h += '<div style="transform:translateX(' + x + 'px)"><button class="node ' + cls + '" data-n="' + n + '" data-d="' + (pz[n - 1] || 0) + '">' + ic +
         (cls === "cur" ? '<span class="go">' + (TI.f ? "DAVOM" : "BOSHLASH") + '</span>' : cls === "wait" ? '<span class="go">KEYINGI DARS · ' + (TI.uh || 6) + ':00</span>' : "") +
@@ -1155,6 +1159,16 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
         ((cls === "cur" || cls === "wait") ? '<span class="rw ' + (x > 0 ? "l" : "r") + '"><img src="' + (window.RUMIYO_3D || "vrm/") + 'th-f1.jpg" alt=""><p>' +
           (cls === "wait" ? "Bugun zo'r ishladingiz! Ertaga kutaman 😊" : "Tugat, men ko'rib o'tiraman 👀") + '</p></span>' : "") +
         '</button></div>';
+      gz.forEach(function (g) {          // 📘 grammatika aylanasi: shu darsdan keyin, alohida kun, majburiy
+        if (+g[0] !== n) return;
+        var gd = g[3] || (cg && TI.f && +g[1] === +TI.i), gc = !gd && gPend && +g[1] === +TI.i, gx = X[n % 8];
+        var gcls = gd ? "gram done" : gc ? (curLocked ? "gram wait" : "gram cur") : "gram lock";
+        h += '<div style="transform:translateX(' + gx + 'px)"><button class="node ' + gcls + '" data-g="' + g[1] + '">' + (gd ? "✓" : "📘") +
+          (gc ? '<span class="go">' + (curLocked ? "KEYINGI DARS · " + (TI.uh || 6) + ":00" : "BOSHLASH") + '</span>' : "") +
+          '<em>📘 ' + rEsc(String(g[2] || "Grammatika").replace(/^Grammatika:\s*/, "")) + '</em>' +
+          (gc ? '<span class="rw ' + (gx > 0 ? "l" : "r") + '"><img src="' + (window.RUMIYO_3D || "vrm/") + 'th-f1.jpg" alt=""><p>' + (curLocked ? "Ertaga grammatika! Kutaman 😊" : "Bugun grammatika! Birga o'rganamiz 📘") + '</p></span>' : "") +
+          '</button></div>';
+      });
     }
     h += (nxt ? '<div class="goal">🏆<em>' + nxt + ' daraja</em></div>' : "") + '</div>';
     el.innerHTML = h;
@@ -1162,6 +1176,13 @@ html.pfirst body>*:not(#ptest){visibility:hidden!important}
     el.onclick = function (e) {
       if (e.target.closest && e.target.closest("#revgo")) { var ru = reviewUrl(); if (ru) openLesson(ru); return; }
       var b = e.target.closest && e.target.closest(".node"); if (!b) return;
+      if (b.dataset.g) {                 // 📘 grammatika aylanasi
+        if (b.classList.contains("cur")) { var gu = lessonUrl(); if (gu && !TI.f) { openLesson(gu); return; } location.href = botUrl.replace(/\?.*$/, "") + "?start=dars"; return; }
+        if (b.classList.contains("wait")) return lesToast("📘 Grammatika darsi ertaga soat " + (TI.uh || 6) + ":00 da ochiladi. VIP bilan kutmasdan davom etasiz 👑");
+        if (b.classList.contains("lock")) return lesToast("Avval oldingi darslarni tugating 🔒 Grammatika o'z navbatida ochiladi");
+        var gb = TI.x ? TI.x.split("?")[0] + "?d=1&gl=" + encodeURIComponent(b.dataset.g) + (TI.rz ? "&rz=" + encodeURIComponent(TI.rz) : "") : "";
+        if (gb) openLesson(gb); else lesToast("Bu darsni takrorlash uchun botdan oching"); return;
+      }
       if (b.classList.contains("cur")) {
         var u = lessonUrl();
         if (u && !TI.f) { openLesson(u); return; }
