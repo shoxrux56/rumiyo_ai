@@ -3085,6 +3085,116 @@ async def tts_live(text, voice=None):
     return bytes(enc.encode(bytes(pcm)) + enc.flush())
 
 
+# ---------- grammatika darslari: Rumiyo ovozidagi tushuntirish (har sahna BIR MARTA yaratiladi, keyin hammaga keshdan) ----------
+GDARS_URL = os.getenv("TRENER_GDARS", "https://shoxrux56.github.io/trener/gdars.json")
+GDARS_URL_EN = os.getenv("TRENER_GDARS_EN", "https://shoxrux56.github.io/trening_ingilish/gdars.json")
+_gd = {"ru": {"ts": 0, "try": 0, "map": {}}, "en": {"ts": 0, "try": 0, "map": {}}}
+GV_DIR = os.path.join(CLIP_DIR, "gv")
+GV_LOCK, GV_WARM = {}, set()
+GV_SEM = asyncio.Semaphore(2)
+
+
+async def gd_lesson(lk, lid):
+    c = _gd[lk]
+    if (time.time() - c["ts"] > 600 or lid not in c["map"]) and time.time() - c["try"] > 20:
+        c["try"] = time.time()
+        try:
+            async with aiohttp.ClientSession() as http:
+                async with http.get((GDARS_URL_EN if lk == "en" else GDARS_URL) + "?t=%d" % int(time.time() // 300),
+                                    timeout=aiohttp.ClientTimeout(total=20)) as r:
+                    js = json.loads(await r.text())
+            c["map"] = {str(x.get("id")): x for x in js.get("L") or []}
+            c["ts"] = time.time()
+        except Exception as e:
+            print("gdars.json:", type(e).__name__, str(e)[:100])
+    return c["map"].get(lid)
+
+
+def gd_text(les, n, x):
+    try:
+        sc = les["ex"][int(n)]
+    except Exception:
+        return None
+    t = (sc.get("ask") or {}).get(x) if x in ("ok", "no") else sc.get("say")
+    t = re.sub(r"\*\*|[\[\]]", "", str(t or "")).strip()
+    return t[:900] or None
+
+
+async def gv_make(text, ru=False):
+    h = hashlib.sha1((("ru|%s|" % ru) if ru else "v1|").encode() + text.encode()).hexdigest()[:20]
+    path = os.path.join(GV_DIR, h + ".mp3")
+    if os.path.exists(path):
+        return path
+    lock = GV_LOCK.setdefault(h, asyncio.Lock())
+    async with lock:
+        if os.path.exists(path):
+            return path
+        mp3 = None
+        if ru:                                                           # o'yindagi ruscha/inglizcha gap: Microsoft ovozi (bepul)
+            try:
+                mp3 = await tts(text, voice=ru if isinstance(ru, str) else None)
+            except Exception as e:
+                print("gv ru:", type(e).__name__)
+        else:
+            async with GV_SEM:
+                try:
+                    mp3 = await asyncio.wait_for(tts_live(text), 60)    # saytdagi jonli Rumiyo ovozi
+                except Exception as e:
+                    print("gv live:", type(e).__name__)
+                if not mp3:
+                    try:
+                        mp3 = await tts_sweet(text)                      # zaxira: Gemini TTS
+                    except Exception as e:
+                        print("gv sweet:", type(e).__name__)
+                if not mp3:
+                    try:
+                        mp3 = await tts(text, voice=UZ_VOICE)            # oxirgi zaxira: Microsoft o'zbek ovozi
+                    except Exception as e:
+                        print("gv edge:", type(e).__name__)
+        if not mp3:
+            return None
+        os.makedirs(GV_DIR, exist_ok=True)
+        with open(path + ".tmp", "wb") as f:
+            f.write(mp3)
+        os.replace(path + ".tmp", path)
+        return path
+
+
+async def gv_warm(les):
+    """Birinchi o'quvchi 1-sahnani ochganda qolgan sahnalar ham ketma-ket tayyorlanadi: keyingilar kutmaydi."""
+    for i, sc in enumerate(les.get("ex") or []):
+        for x in ("say", "ok", "no"):
+            t = gd_text(les, i, x)
+            if t:
+                try:
+                    await gv_make(t)
+                except Exception as e:
+                    print("gv warm:", type(e).__name__)
+
+
+async def gram_voice(request):
+    q = request.query
+    lk = "en" if q.get("g") == "en" else "ru"
+    les = await gd_lesson(lk, str(q.get("id") or "")[:40])
+    ru = (EN_VOICE if lk == "en" else RU_VOICE) if q.get("i") is not None else False
+    if ru and les:
+        try:
+            text = str(les["i"][int(q.get("i"))][1])[:300]
+        except Exception:
+            text = None
+    else:
+        text = gd_text(les, q.get("n"), q.get("x")) if les else None
+    if not text:
+        return _cors(web.json_response({"ok": False}, status=404))
+    if (lk, les.get("id")) not in GV_WARM:
+        GV_WARM.add((lk, les.get("id")))
+        asyncio.ensure_future(gv_warm(les))
+    path = await gv_make(text, ru)
+    if not path:
+        return _cors(web.json_response({"ok": False}, status=503))
+    return _cors(web.FileResponse(path, headers={"Content-Type": "audio/mpeg", "Cache-Control": "public, max-age=2592000"}))
+
+
 async def admin_voice(request):
     """Bot Rumiyo ovozida qisqa ovozli xabar (MP3) so'raydi.
     {"text": "...", "persona": "friendly"} yoki {"ctx": {...}, "text": "zaxira matn"}: ctx bo'lsa Rumiyoning o'zi vaziyatga qarab gap o'ylab topadi."""
@@ -3184,6 +3294,7 @@ def add_routes(app, prefix=""):
     app.router.add_post(p + "/ai/start", ai_start)
     app.router.add_post(p + "/lesson/result", lesson_result)
     app.router.add_get(p + "/lesson/mb", mb_get)
+    app.router.add_get(p + "/gram/voice", gram_voice)
     app.router.add_post(p + "/lesson/mb", mb_post)
     app.router.add_post(p + "/lesson/srs", lesson_srs)
     app.router.add_get(p + "/admin/srs", admin_srs)
