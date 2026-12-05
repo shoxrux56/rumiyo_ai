@@ -126,9 +126,17 @@ def cta_text():
 
 
 # ---------- foydalanish vaqti ----------
+VIPU = {}        # VIP o'quvchilar (bot havolasida "vp":1): ularga Rumiyo bilan kunlik vaqt ko'proq
+VIP_X = float(os.getenv("VIP_X", "3"))
+
+
+def day_secs(uid):
+    return int(daily_secs() * (VIP_X if VIPU.get(uid, 0) > time.time() else 1))
+
+
 def left_for(uid):
     r = db.execute("SELECT secs FROM use WHERE user_id=? AND day=?", (uid, today())).fetchone()
-    return max(0, daily_secs() - (r[0] if r else 0))
+    return max(0, day_secs(uid) - (r[0] if r else 0))
 
 
 def add_use(uid, secs):
@@ -802,6 +810,10 @@ def note_name(info):
     """Reyting uchun: Telegram ismi (o'zgarishsiz, emoji bilan), daraja va olov. Faqat o'zgarganda yoziladi."""
     try:
         uid = int(info["u"])
+        if info.get("vp"):
+            VIPU[uid] = time.time() + 86400          # VIP: kunlik suhbat vaqti VIP_X barobar
+        else:
+            VIPU.pop(uid, None)
         tg, lvl = str(info.get("nm") or "").strip()[:32], str(info.get("l") or "")[:3]
         try:
             sk = lesson_streak(uid, info)[0]
@@ -1877,7 +1889,7 @@ async def ai_live(request):
             "SELECT 1 FROM lres WHERE u=? AND ts>=?", (uid, int(datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()))).fetchone():
         info = dict(info, h=1)          # bugungi dars hali qilinmagan: erkin suhbat yo'q, faqat «avval dars» (dars tugagach gaplashadi)
     left0 = left_for(uid)
-    talked_today = left0 < daily_secs()               # bugun allaqachon gaplashgan: qayta salom bermaymiz
+    talked_today = left0 < day_secs(uid)               # bugun allaqachon gaplashgan: qayta salom bermaymiz
     if int(info.get("h") or 0) == 5:
         left0 = max(left0, WEEK_MAX_S + 30)      # haftalik og'zaki sinov (10 daqiqa) kunlik limitga bog'liq emas
     elif int(info.get("h") or 0) == 6:
@@ -2874,7 +2886,7 @@ def hist_facts(uid, info=None):
         else:
             out.append("- Today the learner has NOT finished any lesson yet.")
         out.append(f"- Lessons finished in total (with this site): {len({r[0] for r in lrows})}.")
-        out.append(f"- Time already talked with you today: {int((daily_secs() - left_for(uid)) / 60)} min of {int(daily_secs() / 60)} min daily.")
+        out.append(f"- Time already talked with you today: {int((day_secs(uid) - left_for(uid)) / 60)} min of {int(day_secs(uid) / 60)} min daily.")
         return "\n".join(out) + sk
     except Exception as e:
         print("hist_facts:", type(e).__name__)
