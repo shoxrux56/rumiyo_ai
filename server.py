@@ -723,16 +723,16 @@ def clean_name(info):
 
 
 def gift_fact(uid, info):
-    """Admin uzr so'rab VIP sovg'a qilgan o'quvchi: Rumiyo uni bir marta iliq, «siz biz uchun azizsiz» deb kutib oladi."""
+    """Admin VIP sovg'a qilgan o'quvchi: Rumiyo uni bir marta iliq, «siz biz uchun azizsiz» deb kutib oladi."""
     try:
         d = int(info.get("gf") or 0)
         if d <= 0 or db.execute("SELECT 1 FROM smeta WHERE k=?", ("gf:%d" % uid,)).fetchone():
             return ""
         db.execute("INSERT OR REPLACE INTO smeta(k, v) VALUES(?, ?)", ("gf:%d" % uid, str(int(time.time()))))
         db.commit()
-        return ("\nSPECIAL (this talk only, overrides the opening): this learner had trouble with our app earlier. In your FIRST sentence, very warmly "
-                "tell them they are dear to us («Siz biz uchun juda azizsiz»), apologize once for the earlier glitches, and say they received "
-                "%d days of VIP as a gift. Keep it to one or two short sentences, then continue as usual. Never mention it again.\n" % d)
+        return ("\nSPECIAL (this talk only, overrides the opening): the admin just gave this learner %d days of VIP as a gift. In your FIRST sentence, "
+                "very warmly tell them they are dear to us («Siz biz uchun juda azizsiz») and congratulate them on the gift. One or two short sentences, "
+                "then continue as usual. Never mention it again.\n" % d)
     except Exception:
         return ""
 
